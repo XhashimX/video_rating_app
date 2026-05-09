@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 # -------------------------------------------------------------------------------------
 videos_source_directory = r"C:\Users\Stark\Download\myhome\video_rating_app\NS\TikTok\ELO TIK\A1000 elo tik"
 json_file_path = r"C:\Users\Stark\Download\myhome\video_rating_app\utilities\elo_videos_A1000 elo tik.json"
-names_directory = r"C:\Users\Stark\Download\myhome\video_rating_app\Names"
+names_directory = r"C:\Users\Stark\Download\myhome\video_rating_app\NS\TikTok\names junk"
 no_ids_file_path = os.path.join(names_directory, "no_ids.txt")
 output_ids_file_path = r"C:\Users\Stark\Download\myhome\video_rating_app\Names\video_ids_output.txt"
 all_collected_videos_dir = r"C:\Users\Stark\Download\myhome\video_rating_app\All_Collected_Videos"

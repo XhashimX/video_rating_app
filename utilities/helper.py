@@ -5,6 +5,11 @@ import random
 import re
 import subprocess
 import questionary
+import stat
+import shutil 
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 # START: CONFIGURATION & CONSTANTS
@@ -1707,6 +1712,268 @@ def feature_smart_screenshots():
 
     print("\n✅ All screenshots extracted successfully!")
     input("Press Enter to return to menu...")
+    
+# ─────────────────────────────────────────────────────────
+# SHARED HELPERS FOR FAST OPS & SMART BACKUP
+# ─────────────────────────────────────────────────────────
+def _collect_files_from_paths(paths):
+    """Collects files from multiple dragged paths and calculates correct relative destinations."""
+    all_files =[]
+    for src in paths:
+        src = src.strip().strip('"').strip("'")
+        if not os.path.exists(src):
+            print(f"  [!] Not found, skipping: {src}")
+            continue
+            
+        if os.path.isfile(src):
+            all_files.append((src, os.path.basename(src)))
+        elif os.path.isdir(src):
+            base_dir = os.path.dirname(os.path.normpath(src))
+            for root, _, files in os.walk(src):
+                for file in files:
+                    full_path = os.path.join(root, file)
+                    rel_path = os.path.relpath(full_path, base_dir)
+                    all_files.append((full_path, rel_path))
+    return all_files
+
+def _is_in_hidden_folder(file_path, base_path):
+    current_dir = os.path.dirname(file_path)
+    while current_dir and current_dir.lower() != base_path.lower() and current_dir != os.path.dirname(current_dir):
+        try:
+            attrs = os.stat(current_dir).st_file_attributes
+            if attrs & stat.FILE_ATTRIBUTE_HIDDEN:
+                return True
+        except Exception:
+            pass
+        current_dir = os.path.dirname(current_dir)
+    return False
+# ─────────────────────────────────────────────────────────
+# FEATURE 10: FAST FILE OPERATIONS (RAW SPEED)
+# ─────────────────────────────────────────────────────────
+def feature_fast_file_ops():
+    print("\n--- Fast File Operations (Raw Speed) ---")
+    
+    action = questionary.select("Action:", choices=["Copy", "Move", "Cancel"]).ask()
+    if action == "Cancel" or not action: return
+
+    print("\nDrag & Drop SOURCE files/folders here (or paste paths):")
+    sources = parse_dragged_paths(input("> "))
+    if not sources: return
+
+    print("\nDrag & Drop DESTINATION folder here:")
+    dest_dir = input("> ").strip().strip('"').strip("'")
+    if not dest_dir: return
+    os.makedirs(dest_dir, exist_ok=True)
+
+    files_to_process = _collect_files_from_paths(sources)
+    total_files = len(files_to_process)
+    if total_files == 0:
+        print("[!] No files found to process.")
+        input("Press Enter...")
+        return
+
+    print(f"\nFound {total_files} files. Starting high-speed parallel {action.lower()}...\n")
+    
+    counters = {"done": 0, "skipped": 0, "errors": 0, "bytes": 0}
+    start_time = time.time()
+
+    def worker(src_file, rel_path):
+        dest_file = os.path.join(dest_dir, rel_path)
+        os.makedirs(os.path.dirname(dest_file), exist_ok=True)
+        
+        try:
+            file_size = os.path.getsize(src_file) if os.path.exists(src_file) else 0
+            if os.path.exists(dest_file):
+                return ("skipped", file_size, f"[SKIPPED] Already exists: {rel_path}")
+                
+            if action == "Move":
+                shutil.move(src_file, dest_file)
+            else:
+                shutil.copy2(src_file, dest_file)
+                
+            return ("done", file_size, None)
+        except Exception as e:
+            return ("errors", 0, f"[ERROR] {rel_path} -> {e}")
+
+    workers_count = (os.cpu_count() or 4) * 2
+    processed = 0
+
+    with ThreadPoolExecutor(max_workers=workers_count) as executor:
+        futures = {executor.submit(worker, f[0], f[1]): f for f in files_to_process}
+        for future in as_completed(futures):
+            status, size, msg = future.result()
+            counters[status] += 1
+            if status in ("done", "skipped"):
+                counters["bytes"] += size
+                
+            processed += 1
+            elapsed = time.time() - start_time
+            speed_mb = (counters["bytes"] / (1024 * 1024)) / elapsed if elapsed > 0 else 0.0
+            percent = int((processed / total_files) * 100)
+            
+            # طباعة التقدم في سطر واحد يتحدث باستمرار
+            sys.stdout.write(f"\r⏳ Progress: {processed}/{total_files} ({percent}%) | Speed: {speed_mb:.2f} MB/s ")
+            sys.stdout.flush()
+            
+            # طباعة الأخطاء فقط إذا حدثت في سطر جديد لكي لا تضيع
+            if msg:
+                sys.stdout.write(f"\n{msg}\n")
+
+    print() # سطر جديد بعد انتهاء شريط التقدم
+
+# Clean up empty folders if Move was used
+    if action == "Move":
+        for src in sources:
+            src = src.strip().strip('"').strip("'")
+            if os.path.isdir(src):
+                # 1. تنظيف المجلدات الفرعية من الأسفل للأعلى
+                for root, dirs, _ in os.walk(src, topdown=False):
+                    for d in dirs:
+                        try: os.rmdir(os.path.join(root, d))
+                        except OSError: pass
+                # 2. حذف المجلد الرئيسي نفسه بعد أن أصبح فارغاً
+                try: os.rmdir(src)
+                except OSError: pass
+    elapsed = time.time() - start_time
+    final_speed = (counters["bytes"] / (1024 * 1024)) / elapsed if elapsed > 0 else 0.0
+    
+    print(f"\n=== Process Completed in {elapsed:.2f}s ===")
+    print(f"Final Speed : {final_speed:.2f} MB/s")
+    print(f"Total files : {total_files}")
+    print(f"Successful  : {counters['done']}")
+    print(f"Skipped     : {counters['skipped']}")
+    print(f"Errors      : {counters['errors']}")
+    input("\nPress Enter to return to menu...")
+
+# ─────────────────────────────────────────────────────────
+# FEATURE 11: SMART BACKUP (SYNC & FILTER)
+# ─────────────────────────────────────────────────────────
+def feature_smart_backup():
+    print("\n--- Smart Backup & Sync ---")
+    
+    action = questionary.select("Action:", choices=["Copy", "Move", "Cancel"]).ask()
+    if action == "Cancel" or not action: return
+
+    print("\nDrag & Drop SOURCE folders/files here:")
+    sources = parse_dragged_paths(input("> "))
+    if not sources: return
+
+    print("\nDrag & Drop DESTINATION backup folder here:")
+    dest_dir = input("> ").strip().strip('"').strip("'")
+    if not dest_dir: return
+    os.makedirs(dest_dir, exist_ok=True)
+
+    use_filter = questionary.confirm("Enable Smart Filtering (skip small/hidden files)?", default=True).ask()
+    
+    min_normal_kb = 0
+    min_hidden_kb = 0
+    if use_filter:
+        print("\nEnter minimum size for NORMAL files in KB (Press Enter for 2KB):")
+        n_inp = input("> ").strip()
+        min_normal_kb = float(n_inp) if n_inp else 2.0
+        
+        print("\nEnter minimum size for files in HIDDEN folders in KB (Press Enter for 10KB):")
+        h_inp = input("> ").strip()
+        min_hidden_kb = float(h_inp) if h_inp else 10.0
+
+    files_to_process = _collect_files_from_paths(sources)
+    total_files = len(files_to_process)
+    if total_files == 0:
+        print("[!] No files found.")
+        input("Press Enter...")
+        return
+
+    print(f"\nScanning {total_files} files. Starting Smart {action}...\n")
+    
+    counters = {"done": 0, "skipped_filter": 0, "skipped_exist": 0, "errors": 0, "bytes": 0}
+    start_time = time.time()
+
+    def worker(src_file, rel_path, base_source_dir):
+        dest_file = os.path.join(dest_dir, rel_path)
+        
+        try:
+            file_size = os.path.getsize(src_file) if os.path.exists(src_file) else 0
+            
+            # 1. Smart Filtering
+            if use_filter:
+                is_hidden = _is_in_hidden_folder(src_file, base_source_dir)
+                if is_hidden and (file_size < min_hidden_kb * 1024):
+                    return ("skipped_filter", 0, None)
+                elif not is_hidden and (file_size < min_normal_kb * 1024):
+                    return ("skipped_filter", 0, None)
+
+            # 2. Smart Complete (Resume / Skip Duplicate)
+            if os.path.exists(dest_file):
+                if os.path.getsize(dest_file) == file_size:
+                    if action == "Move":
+                        try: os.remove(src_file)
+                        except Exception: pass
+                    return ("skipped_exist", 0, None)
+
+            # 3. Execution
+            os.makedirs(os.path.dirname(dest_file), exist_ok=True)
+            if action == "Move":
+                shutil.move(src_file, dest_file)
+            else:
+                shutil.copy2(src_file, dest_file)
+                
+            return ("done", file_size, None)
+            
+        except Exception as e:
+            return ("errors", 0, f"[ERROR] {rel_path} -> {e}")
+
+    workers_count = 8 
+    processed = 0
+
+    with ThreadPoolExecutor(max_workers=workers_count) as executor:
+        futures =[]
+        for src, rel in files_to_process:
+            base_src_dir = os.path.dirname(os.path.normpath(src[:-(len(rel)+1)])) if rel else os.path.dirname(src)
+            futures.append(executor.submit(worker, src, rel, base_src_dir))
+            
+        for future in as_completed(futures):
+            status, size, msg = future.result()
+            counters[status] += 1
+            if status == "done":
+                counters["bytes"] += size
+                
+            processed += 1
+            elapsed = time.time() - start_time
+            speed_mb = (counters["bytes"] / (1024 * 1024)) / elapsed if elapsed > 0 else 0.0
+            percent = int((processed / total_files) * 100)
+            
+            sys.stdout.write(f"\r⏳ Progress: {processed}/{total_files} ({percent}%) | Speed: {speed_mb:.2f} MB/s ")
+            sys.stdout.flush()
+            
+            if msg:
+                sys.stdout.write(f"\n{msg}\n")
+
+    print() # سطر جديد بعد انتهاء شريط التقدم
+
+# Clean up empty folders if Move was used
+    if action == "Move":
+        for src in sources:
+            src = src.strip().strip('"').strip("'")
+            if os.path.isdir(src):
+                # 1. تنظيف المجلدات الفرعية من الأسفل للأعلى
+                for root, dirs, _ in os.walk(src, topdown=False):
+                    for d in dirs:
+                        try: os.rmdir(os.path.join(root, d))
+                        except OSError: pass
+                # 2. حذف المجلد الرئيسي نفسه بعد أن أصبح فارغاً
+                try: os.rmdir(src)
+                except OSError: pass
+    elapsed = time.time() - start_time
+    final_speed = (counters["bytes"] / (1024 * 1024)) / elapsed if elapsed > 0 else 0.0
+    
+    print(f"\n=== Smart {action} Completed in {elapsed:.2f}s ===")
+    print(f"Final Speed      : {final_speed:.2f} MB/s")
+    print(f"Total Scanned    : {total_files}")
+    print(f"Successfully Done: {counters['done']}")
+    print(f"Skipped (Filter) : {counters['skipped_filter']}")
+    print(f"Skipped (Exists) : {counters['skipped_exist']} (Smart Resume)")
+    print(f"Errors           : {counters['errors']}")
+    input("\nPress Enter to return to menu...")
 # ─────────────────────────────────────────────────────────
 # MAIN LOOP
 # ─────────────────────────────────────────────────────────
@@ -1764,6 +2031,9 @@ def main():
                 questionary.Separator("─── Database & Media ───"),
                 "8. Tags & Names Manager (Copy / Remove) 🆕",
                 "9. Smart Video Screenshots 🆕",
+                questionary.Separator("─── File Operations ───"),
+                "10. Fast File Operations (Move/Copy) 🆕",
+                "11. Smart Backup (Sync & Filter) 🆕",
                 "Exit"
             ]
         ).ask()
@@ -1786,6 +2056,10 @@ def main():
             feature_tags_manager()
         elif answer == "9. Smart Video Screenshots 🆕":
             feature_smart_screenshots()
+        elif answer == "10. Fast File Operations (Move/Copy) 🆕":
+            feature_fast_file_ops()
+        elif answer == "11. Smart Backup (Sync & Filter) 🆕":
+            feature_smart_backup()
         elif answer == "Exit":
             print("Goodbye!")
             sys.exit()

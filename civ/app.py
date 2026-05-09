@@ -16,6 +16,7 @@ BASE_DIR = Path("C:/Users/Stark").resolve()
 
 # مسار مجلد Dib (للتحقق من وجوده فقط)
 DIB_FOLDER_PATH = Path(r"C:\Users\Stark\Download\myhome\video_rating_app\NS\TikTok\ELO TIK\Dib")
+LAB_FOLDER_PATH = Path(r"C:\Users\Stark\Download\myhome\video_rating_app\NS\TikTok\ELO TIK\lab")
 
 # تحديد مكان ملفات الكاش (بجانب ملف app.py)
 SCRIPT_DIR = Path(__file__).parent
@@ -55,22 +56,23 @@ def add_favorite_status(images):
     return images
 
 def get_tiktok_folders():
-    """جلب قائمة مجلدات تيك توك."""
     folders = []
     if DIB_FOLDER_PATH.exists():
         folders.append({'name': 'Dib'})
+        
+    if LAB_FOLDER_PATH.exists():
+        folders.append({'name': 'Lab'})
     
     if os.path.exists(SUBFOLDER_CACHE_FILE):
         try:
             with open(SUBFOLDER_CACHE_FILE, 'r', encoding='utf-8') as f:
                 subfolder_data = json.load(f)
                 for folder_name in sorted(subfolder_data.keys()):
-                    if folder_name != 'Dib':
+                    if folder_name not in ['Dib', 'Lab']:
                         folders.append({'name': folder_name})
         except:
             pass
     return folders
-
 def apply_sorting(images, sort_method):
     """
     (جديد) دالة لتطبيق الفرز على قائمة الصور
@@ -163,13 +165,11 @@ def list_models():
     
     return render_template('models_list.html', models=sorted_models)
 
-
 @app.route('/folder/<path:folder_name>')
 def view_folder(folder_name):
-    """عرض مجلد محدد"""
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 75, type=int)
-    sort_by = request.args.get('sort_by', 'newest') # استلام معامل الفرز
+    sort_by = request.args.get('sort_by', 'newest')
     
     images = []
     
@@ -180,13 +180,19 @@ def view_folder(folder_name):
             images = [img for img in all_main_images if img['relative_path'].startswith(dib_relative_start)]
         except ValueError:
             images = []
+    elif folder_name == "Lab":
+        all_main_images = get_images_from_cache(MAIN_CACHE_FILE)
+        try:
+            lab_relative_start = str(LAB_FOLDER_PATH.relative_to(BASE_DIR)).replace('\\', '/')
+            images = [img for img in all_main_images if img['relative_path'].startswith(lab_relative_start)]
+        except ValueError:
+            images = []
     else:
         if os.path.exists(SUBFOLDER_CACHE_FILE):
             with open(SUBFOLDER_CACHE_FILE, 'r', encoding='utf-8') as f:
                 all_folders_data = json.load(f)
             images = all_folders_data.get(folder_name, [])
 
-    # تطبيق الفرز
     images = apply_sorting(images, sort_by)
     
     images = add_favorite_status(images)
@@ -207,9 +213,8 @@ def view_folder(folder_name):
                          page=page,
                          total_pages=total_pages,
                          per_page=per_page,
-                         sort_by=sort_by, # نمرر قيمة الفرز الحالية
+                         sort_by=sort_by,
                          total_images=total_images)
-
 @app.route('/favorites')
 def view_favorites():
     """عرض المفضلة"""

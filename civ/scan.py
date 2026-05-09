@@ -12,6 +12,7 @@ BASE_DIR = Path("C:/Users/Stark").resolve()
 # المجلدات
 DOWNLOAD_FOLDER = BASE_DIR / "Downloads"
 DIB_FOLDER = Path(r"C:\Users\Stark\Download\myhome\video_rating_app\NS\TikTok\ELO TIK\Dib")
+LAB_FOLDER = Path(r"C:\Users\Stark\Download\myhome\video_rating_app\NS\TikTok\ELO TIK\lab")
 EXTRA_SCAN_FOLDER = BASE_DIR / "Desktop/Extra_Scan"
 
 # ملفات الكاش
@@ -335,7 +336,6 @@ def scan_and_cache_images():
     main_ai_images_raw = []
     supported_extensions = ['.png', '.jpg', '.jpeg', '.webp']
 
-    # 1. Download
     if DOWNLOAD_FOLDER.is_dir():
         print(f"📁 فحص مجلد التحميل...")
         images = find_images_with_exiftool(DOWNLOAD_FOLDER, supported_extensions)
@@ -346,18 +346,22 @@ def scan_and_cache_images():
                  ai_images.append(img)
         main_ai_images_raw.extend(ai_images)
 
-    # 2. Dib
     if DIB_FOLDER.is_dir():
         print(f"📁 فحص مجلد Dib...")
         images = find_images_with_exiftool(DIB_FOLDER, supported_extensions)
         for img in images: img['_source_group'] = 'Dib'
         main_ai_images_raw.extend(images)
 
-    # 3. Extra
     if EXTRA_SCAN_FOLDER.is_dir():
         print(f"📁 فحص المجلد الإضافي...")
         images = find_images_with_exiftool(EXTRA_SCAN_FOLDER, supported_extensions)
         for img in images: img['_source_group'] = 'Extra'
+        main_ai_images_raw.extend(images)
+
+    if LAB_FOLDER.is_dir():
+        print(f"📁 فحص مجلد Lab...")
+        images = find_images_with_exiftool(LAB_FOLDER, supported_extensions)
+        for img in images: img['_source_group'] = 'Lab'
         main_ai_images_raw.extend(images)
 
     if main_ai_images_raw:
@@ -373,6 +377,5 @@ def scan_and_cache_images():
     with open(SUBFOLDER_CACHE_FILE, 'w', encoding='utf-8') as f: json.dump({}, f)
     
     print(f"\n--- ✅ تم الفحص في {time.time() - start_time:.2f} ثانية ---")
-
 if __name__ == '__main__':
     scan_and_cache_images()
