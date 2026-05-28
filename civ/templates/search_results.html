@@ -1,3 +1,4 @@
+--- START OF FILE search_results.html ---
 {% extends "base.html" %}
 
 {% block title %}نتائج البحث عن "{{ query }}"{% endblock %}
@@ -6,19 +7,30 @@
     {% if images %}
     <div class="page-info">
         <p>عرض {{ images|length }} صورة في هذه الصفحة (الإجمالي: {{ total_images }} نتيجة)</p>
-        <div class="pagination-controls">
-            <div class="per-page-selector">
-                <form method="get" action="{{ url_for('search') }}">
-                    <!-- حقل خفي للحفاظ على كلمة البحث عند تغيير عدد الصور -->
-                    <input type="hidden" name="q" value="{{ query }}">
+        
+        <div class="controls-bar">
+            <form method="get" action="{{ url_for('search') }}" style="display: flex; gap: 20px; flex-wrap: wrap; justify-content: center;">
+                <input type="hidden" name="q" value="{{ query }}">
+
+                <div class="control-group">
+                    <label for="sort_by">ترتيب النتائج:</label>
+                    <select name="sort_by" id="sort_by" onchange="this.form.submit()">
+                        <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>الأحدث أولاً</option>
+                        <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>الأقدم أولاً</option>
+                        <option value="alpha_asc" {% if sort_by == 'alpha_asc' %}selected{% endif %}>أبجدياً (A-Z)</option>
+                        <option value="alpha_desc" {% if sort_by == 'alpha_desc' %}selected{% endif %}>أبجدياً (Z-A)</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
                     <label for="per_page">الصور في الصفحة:</label>
                     <select name="per_page" id="per_page" onchange="this.form.submit()">
                         {% for num in [25, 50, 75, 100, 150, 200] %}
                         <option value="{{ num }}" {% if num == per_page %}selected{% endif %}>{{ num }}</option>
                         {% endfor %}
                     </select>
-                </form>
-            </div>
+                </div>
+            </form>
         </div>
     </div>
     {% endif %}
@@ -43,10 +55,11 @@
                  data-source-group="{{ image.source_group | default('') }}">
                 
                 <span class="favorite-star {% if image.is_favorite %}favorited{% endif %}" onclick="toggleFavorite(this, event)">★</span>
-                <div class="image-content" onclick="toggleExifData(this)">
-                    <img src="/image/{{ image.relative_path }}" alt="{{ image.name }}" loading="lazy">
+                <div class="image-content">
+                    <img class="gallery-img" src="/image/{{ image.relative_path }}" alt="{{ image.name }}" loading="lazy">
                     <div class="image-info">
                         <div class="image-name">{{ image.name }}</div>
+                        <button class="exif-toggle-btn" onclick="toggleExifData(this, event)">ℹ️ عرض الميتا داتا (EXIF)</button>
                         <div class="exif-data"></div>
                     </div>
                 </div>
@@ -54,10 +67,9 @@
             {% endfor %}
         </div>
 
-        <!-- أزرار الترقيم -->
         <div class="pagination-controls">
             {% if page > 1 %}
-                <a href="{{ url_for('search', q=query, page=page-1, per_page=per_page) }}">→ الصفحة السابقة</a>
+                <a href="{{ url_for('search', q=query, page=page-1, per_page=per_page, sort_by=sort_by) }}">→ الصفحة السابقة</a>
             {% else %}
                 <span class="disabled">→ الصفحة السابقة</span>
             {% endif %}
@@ -65,7 +77,7 @@
             <span class="current-page">صفحة {{ page }} من {{ total_pages }}</span>
 
             {% if page < total_pages %}
-                <a href="{{ url_for('search', q=query, page=page+1, per_page=per_page) }}">الصفحة التالية ←</a>
+                <a href="{{ url_for('search', q=query, page=page+1, per_page=per_page, sort_by=sort_by) }}">الصفحة التالية ←</a>
             {% else %}
                 <span class="disabled">الصفحة التالية ←</span>
             {% endif %}

@@ -1,4 +1,4 @@
-
+--- START OF FILE base.html ---
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -13,7 +13,6 @@
         
         .page-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #333; gap: 15px; }
         
-        /* أزرار التنقل */
         .nav-buttons a { background-color: #4CAF50; color: white; padding: 10px 15px; text-decoration: none; border-radius: 5px; margin-right: 10px; transition: background-color 0.3s ease; }
         .nav-buttons a:hover { background-color: #45a049; }
         
@@ -21,29 +20,40 @@
         .section-header h2 { margin-bottom: 0; }
         .section { margin-bottom: 40px; background-color: #2d2d2d; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3); }
         
-        /* شبكة المجلدات */
         .folders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px; }
         .folder-card { background-color: #3d3d3d; padding: 15px; border-radius: 8px; text-align: center; transition: transform 0.3s ease, background-color 0.3s ease; cursor: pointer; }
         .folder-card:hover { transform: translateY(-5px); background-color: #4d4d4d; }
         .folder-card a { color: #ffffff; text-decoration: none; font-weight: bold; }
         
-        /* شبكة الصور */
         .images-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; align-items: start; }
         .image-card { background-color: #3d3d3d; border-radius: 10px; overflow: hidden; transition: transform 0.3s ease; position: relative; }
-        .image-card .image-content { cursor: pointer; }
         .image-card:hover { transform: scale(1.05); }
         .image-card img { width: 100%; height: auto; display: block; }
+        
+        .gallery-img { cursor: zoom-in; }
         
         .image-info { padding: 15px; }
         .image-name { font-weight: bold; margin-bottom: 10px; word-break: break-all; }
         
-        /* النجمة المفضلة */
+        .exif-toggle-btn {
+            background-color: #444;
+            color: #fff;
+            border: 1px solid #666;
+            padding: 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 5px;
+            font-size: 0.9em;
+            transition: background-color 0.2s;
+        }
+        .exif-toggle-btn:hover { background-color: #555; border-color: #4CAF50; }
+
         .favorite-star { position: absolute; top: 10px; left: 10px; font-size: 28px; color: #888; cursor: pointer; text-shadow: 0 0 5px rgba(0,0,0,0.7); transition: color 0.2s, transform 0.2s; z-index: 10; }
         .favorite-star:hover { transform: scale(1.2); }
         .favorite-star.favorited { color: #FFD700; }
         
-        /* EXIF Data */
-        .exif-data { background-color: #1a1a1a; padding: 15px; border-radius: 5px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 14px; max-height: 400px; overflow-y: auto; display: none; margin-top: 10px; text-align: right; cursor: text; /* يجعل المؤشر نصياً */ }
+        .exif-data { background-color: #1a1a1a; padding: 15px; border-radius: 5px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 14px; max-height: 400px; overflow-y: auto; display: none; margin-top: 10px; text-align: right; cursor: text; }
         .exif-section { margin-bottom: 15px; }
         .exif-title { color: #4CAF50; font-weight: bold; margin-bottom: 8px; border-bottom: 1px solid #444; padding-bottom: 5px; font-size: 1.1em; display: flex; justify-content: space-between; align-items: center; }
         .exif-content { color: #e0e0e0; word-break: break-word; white-space: pre-wrap; line-height: 1.5; padding-right: 5px; }
@@ -51,20 +61,17 @@
         .exif-settings strong { color: #cccccc; margin-left: 5px; }
         .loading { text-align: center; color: #4CAF50; font-style: italic; }
         
-        /* أزرار عامة */
         .back-button, .action-button { display: inline-block; background-color: #4CAF50; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-bottom: 20px; transition: background-color 0.3s ease; border: none; cursor: pointer; }
         .back-button:hover, .action-button:hover { background-color: #45a049; }
         .no-images { text-align: center; color: #888; font-style: italic; padding: 40px; }
         .copy-button { background-color: #555; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8em; margin-right: 5px; transition: background-color 0.2s ease; }
         .copy-button:hover { background-color: #777; }
         
-        /* البحث */
         .search-container { flex-grow: 1; max-width: 500px; }
         .search-container form { display: flex; }
         .search-container input[type="search"] { width: 100%; padding: 10px; border: 1px solid #555; background-color: #333; color: white; border-radius: 5px 0 0 5px; }
         .search-container button { padding: 10px 15px; border: none; background-color: #4CAF50; color: white; cursor: pointer; border-radius: 0 5px 5px 0; }
         
-        /* الترقيم والتحكم (Pagination & Controls) */
         .pagination-controls { display: flex; justify-content: center; align-items: center; margin-top: 30px; gap: 10px; flex-wrap: wrap; }
         .pagination-controls a, .pagination-controls span { padding: 8px 15px; background-color: #3d3d3d; color: white; text-decoration: none; border-radius: 5px; }
         .pagination-controls a:hover { background-color: #4CAF50; }
@@ -74,7 +81,6 @@
         .per-page-selector { display: flex; align-items: center; gap: 8px; }
         .per-page-selector select { background-color: #333; color: white; border: 1px solid #555; padding: 5px; border-radius: 5px; }
 
-        /* --- (جديد) تنسيقات شريط التحكم والفرز --- */
         .controls-bar {
             display: flex;
             justify-content: center;
@@ -91,67 +97,84 @@
         .control-group select { background-color: #222; color: white; border: 1px solid #555; padding: 6px; border-radius: 5px; cursor: pointer; }
         .control-group select:hover { border-color: #4CAF50; }
 
-        /* الحافظة (Notes) */
         #notes-textarea { width: 100%; height: 150px; background-color: #333; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 5px; resize: vertical; margin-bottom: 10px; }
 
-        /* قائمة الموديلات */
-        .models-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 20px;
+        .models-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .model-card { background-color: #3d3d3d; border-radius: 10px; overflow: hidden; transition: transform 0.3s ease, box-shadow 0.3s ease; display: flex; flex-direction: column; }
+        .model-card:hover { transform: translateY(-5px); box-shadow: 0 8px 15px rgba(0, 0, 0, 0.4); }
+        .model-card a { text-decoration: none; color: white; display: flex; flex-direction: column; height: 100%; }
+        .model-preview-img { width: 100%; height: 200px; object-fit: cover; background-color: #2a2a2a; }
+        .model-card-info { padding: 15px; display: flex; flex-direction: column; justify-content: space-between; flex-grow: 1; }
+        .model-card-name { font-weight: bold; font-size: 1.1em; margin-bottom: 8px; word-break: break-all; }
+        .model-card-count { font-size: 0.9em; color: #b0b0b0; align-self: flex-start; }
+
+        /* Lightbox (عارض ملء الشاشة) Styles */
+        #lightbox-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(0, 0, 0, 0.95);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden; /* لمنع ظهور شريط التمرير عند الدوران */
         }
-        .model-card {
-            background-color: #3d3d3d;
-            border-radius: 10px;
-            overflow: hidden;
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-            display: flex;
-            flex-direction: column;
+        #lightbox-img {
+            max-width: 95vw;
+            max-height: 95vh;
+            object-fit: contain; /* لضمان ملء الشاشة مع الحفاظ على الأبعاد */
+            transition: transform 0.3s ease;
         }
-        .model-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.4);
-        }
-        .model-card a {
-            text-decoration: none;
-            color: white;
-            display: flex;
-            flex-direction: column;
-            height: 100%;
-        }
-        .model-preview-img {
-            width: 100%;
-            height: 200px; /* ارتفاع ثابت للصورة المصغرة */
-            object-fit: cover; /* يضمن أن الصورة تملأ المساحة دون تشويه */
-            background-color: #2a2a2a; /* لون خلفية احتياطي */
-        }
-        .model-card-info {
-            padding: 15px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            flex-grow: 1; /* يجعل هذا القسم يملأ المساحة المتبقية */
-        }
-        .model-card-name {
+        .lightbox-close {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            color: #ccc;
+            font-size: 50px;
             font-weight: bold;
-            font-size: 1.1em;
-            margin-bottom: 8px;
-            word-break: break-all;
+            cursor: pointer;
+            z-index: 10000;
+            transition: color 0.2s;
         }
-        .model-card-count {
+        .lightbox-close:hover { color: white; }
+        .lightbox-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            border: none;
+            font-size: 40px;
+            padding: 20px;
+            cursor: pointer;
+            z-index: 10000;
+            transition: background 0.2s;
+            border-radius: 10px;
+        }
+        .lightbox-nav:hover { background: rgba(76, 175, 80, 0.8); }
+        .nav-left { left: 20px; }
+        .nav-right { right: 20px; }
+        .lightbox-tips {
+            position: absolute;
+            bottom: 20px;
+            color: rgba(255,255,255,0.6);
             font-size: 0.9em;
-            color: #b0b0b0;
-            align-self: flex-start; /* يضمن أن العدد يبقى في الأسفل */
+            text-align: center;
+            z-index: 10000;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 15px;
+            border-radius: 5px;
         }
     </style>
 </head>
 <body>
     <div class="container">
-        
         <div class="page-header">
             <h1><a href="/" style="text-decoration: none; color: #4CAF50;">متصفح الصور</a></h1>
             
-            <!-- مربع البحث -->
             <div class="search-container">
                 <form action="{{ url_for('search') }}" method="get">
                     <input type="search" name="q" placeholder="ابحث في بيانات البرومبت..." value="{{ query or '' }}" required>
@@ -159,14 +182,12 @@
                 </form>
             </div>
 
-            <!-- أزرار التنقل -->
             <div class="nav-buttons">
                 <a href="/models">🎨 التصنيف حسب الموديل</a>
                 <a href="/favorites">⭐ الصور المميزة</a>
             </div>
         </div>
 
-        <!-- قسم الملاحظات -->
         <div id="notes-section" class="section">
             <h2>الحافظة</h2>
             <textarea id="notes-textarea" placeholder="اكتب ملاحظاتك هنا..."></textarea>
@@ -178,8 +199,95 @@
         {% block content %}{% endblock %}
     </div>
 
+    <!-- نافذة العرض بملء الشاشة (Lightbox) -->
+    <div id="lightbox-modal">
+        <span class="lightbox-close" onclick="closeLightbox()">&times;</span>
+        <button class="lightbox-nav nav-left" onclick="changeImage(-1, event)">&#10094;</button>
+        <img id="lightbox-img" src="">
+        <button class="lightbox-nav nav-right" onclick="changeImage(1, event)">&#10095;</button>
+        <div class="lightbox-tips">الأسهم للتبديل | أرقام 1,2 للتبديل | حرف R للتدوير | Esc للخروج</div>
+    </div>
+
     <script>
-        // --- دوال النسخ والـ Clipboard ---
+        // --- Lightbox Functions ---
+        let currentRotation = 0;
+        let imagesList = [];
+        let currentIndex = 0;
+
+        function openLightbox(index) {
+            currentIndex = index;
+            currentRotation = 0;
+            const lightbox = document.getElementById('lightbox-modal');
+            const lightboxImg = document.getElementById('lightbox-img');
+            
+            lightboxImg.src = imagesList[currentIndex].src;
+            lightboxImg.style.transform = `rotate(${currentRotation}deg)`;
+            lightbox.style.display = 'flex';
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox-modal').style.display = 'none';
+            document.getElementById('lightbox-img').src = '';
+        }
+
+        function changeImage(direction, event) {
+            if (event) event.stopPropagation();
+            currentIndex += direction;
+            if (currentIndex < 0) currentIndex = imagesList.length - 1;
+            if (currentIndex >= imagesList.length) currentIndex = 0;
+            
+            currentRotation = 0; 
+            const lightboxImg = document.getElementById('lightbox-img');
+            lightboxImg.src = imagesList[currentIndex].src;
+            lightboxImg.style.transform = `rotate(${currentRotation}deg)`;
+        }
+
+        function rotateLightboxImage() {
+            currentRotation += 90;
+            const lightboxImg = document.getElementById('lightbox-img');
+            lightboxImg.style.transform = `rotate(${currentRotation}deg)`;
+        }
+
+        document.getElementById('lightbox-modal').addEventListener('click', function(e) {
+            if(e.target === this) { closeLightbox(); } // إغلاق عند الضغط خارج الصورة
+        });
+
+        // --- Keyboard Events ---
+        document.addEventListener('keydown', (e) => {
+            const lightbox = document.getElementById('lightbox-modal');
+            if (lightbox && lightbox.style.display === 'flex') {
+                if (e.key === 'Escape') closeLightbox();
+                if (e.key === 'ArrowRight' || e.key === '2') changeImage(1);
+                if (e.key === 'ArrowLeft' || e.key === '1') changeImage(-1);
+                if (e.key.toLowerCase() === 'r') rotateLightboxImage();
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // تفعيل زر الصورة للعرض بملء الشاشة
+            imagesList = Array.from(document.querySelectorAll('.gallery-img'));
+            imagesList.forEach((img, index) => {
+                img.addEventListener('click', () => openLightbox(index));
+            });
+
+            // Notes Logic
+            const notesTextarea = document.getElementById('notes-textarea');
+            const saveNotesBtn = document.getElementById('save-notes-btn');
+            if (notesTextarea) {
+                fetch('/notes').then(response => response.text()).then(text => { notesTextarea.value = text; });
+                saveNotesBtn.addEventListener('click', () => {
+                    const originalText = saveNotesBtn.textContent;
+                    saveNotesBtn.textContent = '...جاري الحفظ';
+                    fetch('/notes', { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: notesTextarea.value })
+                    .then(response => response.json())
+                    .then(data => {
+                        if(data.status === 'success') { saveNotesBtn.textContent = 'تم الحفظ!'; } else { saveNotesBtn.textContent = 'خطأ!'; }
+                        setTimeout(() => { saveNotesBtn.textContent = originalText; }, 2000);
+                    });
+                });
+            }
+        });
+
         function copyToClipboard(text) {
             navigator.clipboard.writeText(text).catch(err => console.error('Failed to copy text: ', err));
         }
@@ -194,7 +302,6 @@
             }
         }
 
-        // --- دوال مساعدة لتحليل النصوص ---
         function cleanComfyText(text) {
             if (typeof text !== 'string') return "";
             text = text.trim();
@@ -204,7 +311,6 @@
             return text.replace(/\s+/g, ' ').trim();
         }
 
-        // دالة تتبعية لاستخراج النص من العقد المتداخلة
         function extractTextFromNode(nodeId, nodesMap, visited) {
             if (!visited) visited = new Set();
             if (visited.has(nodeId)) return "";
@@ -213,18 +319,15 @@
             const node = nodesMap[nodeId];
             if (!node) return "";
 
-            // 1. محاولة قراءة Inputs.text
             if (node.inputs && node.inputs.text) {
                 const textInput = node.inputs.text;
                 if (typeof textInput === 'string') {
                     return cleanComfyText(textInput);
                 } else if (Array.isArray(textInput)) {
-                    // إذا كان رابطاً لعقدة أخرى: ["ID", Slot]
                     return extractTextFromNode(String(textInput[0]), nodesMap, visited);
                 }
             }
 
-            // 2. محاولة قراءة Widgets Values (للعقد البدائية مثل Text Multiline)
             if (node.widgets_values && Array.isArray(node.widgets_values)) {
                 const val = node.widgets_values[0];
                 if (typeof val === 'string' && val.trim().length > 0) {
@@ -234,7 +337,6 @@
             return "";
         }
 
-        // --- (جديد ومحسن) تحليل بيانات ComfyUI ---
         function parseAndDisplayComfyUI(exifDiv, rawData) {
             try {
                 let jsonString = "";
@@ -250,13 +352,11 @@
                     }
                     jsonString = JSON.stringify(promptJson);
                 } else if (rawData.UserComment) {
-                    // محاولة أخيرة إذا كان JSON مباشرة
                      jsonString = rawData.UserComment;
                 }
                 
                 if (!jsonString) throw new Error("No ComfyUI data found.");
 
-                // --- إصلاح الخطأ الحرج: استبدال NaN بـ null ---
                 jsonString = jsonString.replace(/\bNaN\b/g, "null");
                 
                 let data;
@@ -266,7 +366,6 @@
                      throw new Error("Invalid JSON after cleaning.");
                 }
                 
-                // تحويل البيانات إلى خريطة (Map)
                 let nodesMap = {};
                 if (data.nodes && Array.isArray(data.nodes)) {
                      data.nodes.forEach(n => nodesMap[String(n.id)] = n);
@@ -281,14 +380,12 @@
                 const settings = {};
                 let ksamplerFound = false;
 
-                // 1. البحث عن KSampler (الطريقة الذكية)
                 for (const [id, node] of Object.entries(nodesMap)) {
                     const classType = String(node.class_type || node.type || "").toLowerCase();
                     
                     if (classType.includes("ksampler")) {
                         ksamplerFound = true;
                         
-                        // استخراج الإعدادات
                         if (node.inputs) {
                             if (node.inputs.seed !== undefined) settings['Seed'] = node.inputs.seed;
                             if (node.inputs.steps !== undefined) settings['Steps'] = node.inputs.steps;
@@ -297,12 +394,10 @@
                             if (node.inputs.scheduler !== undefined) settings['Scheduler'] = node.inputs.scheduler;
                             if (node.inputs.denoise !== undefined) settings['Denoise'] = node.inputs.denoise;
                             
-                            // تتبع البرومبت الإيجابي
                             if (node.inputs.positive && Array.isArray(node.inputs.positive)) {
                                 const posNodeId = String(node.inputs.positive[0]);
                                 let extracted = extractTextFromNode(posNodeId, nodesMap);
                                 if (!extracted && nodesMap[posNodeId] && nodesMap[posNodeId].inputs && nodesMap[posNodeId].inputs.text) {
-                                     // محاولة مباشرة أخيرة
                                      const t = nodesMap[posNodeId].inputs.text;
                                      if (Array.isArray(t)) extracted = extractTextFromNode(String(t[0]), nodesMap);
                                      else if (typeof t === 'string') extracted = cleanComfyText(t);
@@ -310,7 +405,6 @@
                                 positivePrompt = extracted;
                             }
 
-                            // تتبع البرومبت السلبي
                             if (node.inputs.negative && Array.isArray(node.inputs.negative)) {
                                 const negNodeId = String(node.inputs.negative[0]);
                                 let extracted = extractTextFromNode(negNodeId, nodesMap);
@@ -326,12 +420,10 @@
                     }
                 }
 
-                // 2. Fallback: إذا لم نجد KSampler أو البرومبت فارغ
                 if (!positivePrompt && !negativePrompt) {
                      const negativeKeywords = ['lowres', 'worst quality', 'bad quality', 'bad anatomy', 'nsfw', 'watermark'];
                      for (const [id, node] of Object.entries(nodesMap)) {
                         const classType = String(node.class_type || node.type || "").toLowerCase();
-                        // البحث في أي عقدة نصية
                         if (classType.includes("text") && !classType.includes("load")) {
                             const text = extractTextFromNode(id, nodesMap);
                             if (text && text.length > 5 && !text.includes("[filename]")) {
@@ -345,7 +437,6 @@
                      }
                 }
 
-                // استخراج الموديل والأبعاد
                 for (const [id, node] of Object.entries(nodesMap)) {
                     const classType = String(node.class_type || node.type || "").toLowerCase();
                     if (node.inputs) {
@@ -358,7 +449,6 @@
                     }
                 }
 
-                // بناء HTML
                 let html = '';
                 positivePrompt = positivePrompt.trim();
                 negativePrompt = negativePrompt.trim();
@@ -388,7 +478,6 @@
             }
         }
         
-        // --- دالة تحليل وعرض بيانات EXIF العامة ---
         function parseAndDisplayExif(exifDiv, data) {
             const isComfy = (data.Make && data.Make.startsWith('Prompt:')) || (data.ImageDescription && data.ImageDescription.startsWith('Workflow:'));
             
@@ -400,7 +489,6 @@
             const isA1111 = data.UserComment || data.Parameters;
             if (isA1111) {
                 const generationParams = data.UserComment || data.Parameters;
-                // ... (نفس كود A1111 السابق) ...
                 try {
                     let html = '';
                     let remainingText = generationParams;
@@ -455,21 +543,14 @@
                 return;
             }
             
-            // Fallback
             const formattedData = JSON.stringify(data, null, 2);
             exifDiv.innerHTML = `<pre style="text-align: left; font-family: 'Courier New', monospace; font-size: 12px;">${formattedData}</pre>`;
         }
         
-        // --- دالة إظهار/إخفاء البيانات ---
-        function toggleExifData(imageContentDiv) {
-            if (window.event && window.event.target) {
-                const target = window.event.target;
-                if (target.closest('.exif-data') || target.closest('.copy-button')) {
-                    return; 
-                }
-            }
-
-            const imageCard = imageContentDiv.closest('.image-card');
+        // --- دالة إظهار/إخفاء البيانات (المحدثة لتستقبل الزر المخصص) ---
+        function toggleExifData(btn, event) {
+            if(event) event.stopPropagation(); // منع انتقال الضغطة للصورة
+            const imageCard = btn.closest('.image-card');
             const exifDiv = imageCard.querySelector('.exif-data');
             const imagePath = imageCard.dataset.imagePath;
             if (exifDiv.style.display === 'none' || exifDiv.style.display === '') {
@@ -487,26 +568,6 @@
             }
         }
 
-        // --- Notes Script (الحافظة) ---
-        document.addEventListener('DOMContentLoaded', function() {
-            const notesTextarea = document.getElementById('notes-textarea');
-            const saveNotesBtn = document.getElementById('save-notes-btn');
-            if (notesTextarea) {
-                fetch('/notes').then(response => response.text()).then(text => { notesTextarea.value = text; });
-                saveNotesBtn.addEventListener('click', () => {
-                    const originalText = saveNotesBtn.textContent;
-                    saveNotesBtn.textContent = '...جاري الحفظ';
-                    fetch('/notes', { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: notesTextarea.value })
-                    .then(response => response.json())
-                    .then(data => {
-                        if(data.status === 'success') { saveNotesBtn.textContent = 'تم الحفظ!'; } else { saveNotesBtn.textContent = 'خطأ!'; }
-                        setTimeout(() => { saveNotesBtn.textContent = originalText; }, 2000);
-                    });
-                });
-            }
-        });
-
-        // --- دالة المفضلة ---
         function toggleFavorite(starIcon, event) {
             event.stopPropagation();
             const imageCard = starIcon.closest('.image-card');

@@ -3,11 +3,11 @@ import os
 import math
 
 # المسار الجديد
-input_file = r"C:\Users\Stark\Download\myhome\video_rating_app\utilities\topcut_elo_videos_A1000 elo tik_413.json"
+input_file = r"C:\Users\Stark\Download\myhome\video_rating_app\utilities\topcut_elo_videos_A1000 elo tik_777.json"
 base_dir = os.path.dirname(input_file)
 
 base_name = "topcut_elo_videos_A1000 elo tik_"
-start_index = 3000
+start_index = 3051
 competitions_per_file = 16   # كل ملف يحتوي 16 مسابقة
 
 # قراءة الملف الأصلي

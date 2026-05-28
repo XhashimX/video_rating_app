@@ -1,3 +1,4 @@
+--- START OF FILE favorites.html ---
 {% extends "base.html" %}
 
 {% block title %}الصور المميزة - متصفح الصور{% endblock %}
@@ -42,10 +43,11 @@
 
                 <span class="favorite-star {% if image.is_favorite %}favorited{% endif %}" onclick="toggleFavorite(this, event)">★</span>
 
-                <div class="image-content" onclick="toggleExifData(this)">
-                    <img src="/image/{{ image.relative_path }}" alt="{{ image.name }}" loading="lazy">
+                <div class="image-content">
+                    <img class="gallery-img" src="/image/{{ image.relative_path }}" alt="{{ image.name }}" loading="lazy">
                     <div class="image-info">
                         <div class="image-name">{{ image.name }}</div>
+                        <button class="exif-toggle-btn" onclick="toggleExifData(this, event)">ℹ️ عرض الميتا داتا (EXIF)</button>
                         <div class="exif-data"></div>
                     </div>
                 </div>
@@ -53,7 +55,6 @@
             {% endfor %}
         </div>
 
-        <!-- أزرار الترقيم -->
         <div class="pagination-controls">
             {% if page > 1 %}
                 <a href="{{ url_for('view_favorites', page=page-1, per_page=per_page) }}">→ الصفحة السابقة</a>
