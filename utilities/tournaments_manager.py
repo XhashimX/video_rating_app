@@ -477,3 +477,67 @@ if __name__ == '__main__':
             print(f"Loaded {len(data)} competitions.")
         else:
             print("Could not load data from the first file.")
+            
+            
+def move_competitor(filename, source_comp_index, source_competitor_index, target_comp_index):
+    """
+    ينقل متنافساً من مسابقة إلى مسابقة أخرى.
+    يقوم بنقل كافة البيانات المرتبطة (الفيديو، التقييم، الحجم، إلخ).
+    إذا أصبحت المسابقة المصدر فارغة (0 فيديوهات)، يتم حذفها بالكامل.
+    """
+    print(f"Attempting to move competitor {source_competitor_index} from comp {source_comp_index} to comp {target_comp_index} in file {filename}")
+
+    if source_comp_index == target_comp_index:
+        return False, "لا يمكن النقل إلى نفس المسابقة."
+
+    data = load_tournament_data(filename)
+    if data is None or not isinstance(data, list):
+        return False, "فشل في تحميل بيانات البطولة أو التنسيق غير صحيح."
+
+    if not (0 <= source_comp_index < len(data) and 0 <= target_comp_index < len(data)):
+        return False, "فهرس المسابقة خارج النطاق."
+
+    source_comp = data[source_comp_index]
+    target_comp = data[target_comp_index]
+
+    len_source = len(source_comp.get('videos', []))
+    len_target = len(target_comp.get('videos', []))
+
+    if not (0 <= source_competitor_index < len_source):
+        return False, "فهرس المتنافس خارج النطاق."
+
+    try:
+        # 1. تحديد المفاتيح التي تحتوي على القوائم (videos, rating, file_size...)
+        keys_to_move_source = {k for k, v in source_comp.items() if isinstance(v, list) and len(v) == len_source}
+        keys_to_move_target = {k for k, v in target_comp.items() if isinstance(v, list) and len(v) == len_target}
+        
+        common_keys = keys_to_move_source.intersection(keys_to_move_target)
+        if not common_keys:
+             return False, "لم يتم العثور على قوائم بيانات متطابقة للنقل."
+
+        # 2. عملية النقل الفعلي: سحب (pop) من المصدر وإضافة (append) للهدف
+        for key in common_keys:
+            extracted_val = source_comp[key].pop(source_competitor_index)
+            target_comp[key].append(extracted_val)
+            print(f"Moved value for '{key}' successfully.")
+
+        # 3. تحديث رقم (num_videos) إذا كان موجوداً ليعكس العدد الجديد
+        if 'num_videos' in source_comp:
+            source_comp['num_videos'] = len(source_comp.get('videos', []))
+        if 'num_videos' in target_comp:
+            target_comp['num_videos'] = len(target_comp.get('videos', []))
+
+        # 4. تنظيف: إذا أصبحت المسابقة المصدر فارغة، احذفها من البطولة
+        if len(source_comp.get('videos', [])) == 0:
+            print(f"Competition {source_comp_index} is now empty. Deleting it.")
+            data.pop(source_comp_index)
+
+        # 5. الحفظ
+        if save_tournament_data(filename, data):
+            return True, "تم نقل المتنافس بنجاح."
+        else:
+            return False, "تم نقل المتنافس في الذاكرة، ولكن فشل حفظ الملف."
+
+    except Exception as e:
+        print(f"An error occurred during move: {e}")
+        return False, f"حدث خطأ أثناء عملية النقل: {e}"

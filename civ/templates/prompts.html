@@ -1,0 +1,528 @@
+{% extends "base.html" %}
+
+{% block title %}البرومبتات الأكثر استخداماً{% endblock %}
+
+{% block content %}
+<style>
+    .pr-list { transition: opacity 0.2s; }
+    .pr-app.busy .pr-list { opacity: 0.45; }
+    .pr-hint { color: var(--muted); font-size: 0.85rem; margin: -6px 0 14px; }
+    .pr-date { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px; color: var(--text); color-scheme: dark; outline: none; }
+    .pr-date:focus { border-color: var(--accent); }
+    .pr-filter { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; color: var(--text); outline: none; min-width: 200px; }
+    .pr-filter:focus { border-color: var(--accent); }
+    .pr-check-field { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.85rem; cursor: pointer; }
+    .pr-check-field input { accent-color: var(--accent); }
+
+    .pr-folder, .pr-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
+    .pr-folder > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; user-select: none; }
+    .pr-folder > summary::-webkit-details-marker { display: none; }
+    .pr-folder > summary::before { content: '◂'; color: var(--muted); transition: transform 0.2s; }
+    .pr-folder[open] > summary::before { transform: rotate(-90deg); }
+    .pr-folder > summary:hover { background: var(--surface-2); }
+    .pr-folder-name { font-weight: 700; flex: 1; word-break: break-word; }
+
+    .pr-row { display: grid; grid-template-columns: 26px 32px 1fr auto auto; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); transition: background 0.15s; }
+    .pr-row:hover { background: rgba(255, 255, 255, 0.03); }
+    .pr-row.selected { background: var(--accent-soft); }
+    .pr-row.unused { opacity: 0.55; }
+    .pr-check { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+    .pr-rank { color: var(--muted); font-size: 0.85rem; text-align: center; }
+    .pr-main { min-width: 0; cursor: pointer; }
+    .pr-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; unicode-bidi: plaintext; text-align: start; font-size: 0.92rem; line-height: 1.55; }
+    .pr-desc { color: var(--muted); font-size: 0.8rem; margin-top: 3px; unicode-bidi: plaintext; text-align: start; }
+    .pr-folder-tag { display: inline-block; margin-top: 4px; font-size: 0.72rem; color: var(--accent); border: 1px solid var(--accent-soft); border-radius: 999px; padding: 0 8px; }
+    .pr-meta { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 84px; cursor: pointer; }
+    .pr-count { background: var(--accent-soft); color: var(--accent); font-weight: 700; border-radius: 999px; padding: 2px 14px; min-width: 48px; text-align: center; }
+    .pr-row.unused .pr-count { background: var(--surface-2); color: var(--muted); }
+    .pr-when { font-size: 0.72rem; color: var(--muted); direction: ltr; }
+
+    .pr-selbar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 120; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(20, 20, 24, 0.95); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line-strong); border-radius: 999px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7); }
+    .pr-selbar b { padding-inline: 8px; white-space: nowrap; }
+    .pr-selbar .btn { padding: 6px 16px; }
+    .pr-selbar .ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); }
+
+    @media (max-width: 760px) {
+        .pr-row { grid-template-columns: 24px 1fr auto auto; gap: 10px; padding: 10px 12px; }
+        .pr-rank { display: none; }
+        .pr-filter { min-width: 0; flex: 1; }
+        .pr-selbar { width: calc(100vw - 24px); justify-content: center; flex-wrap: wrap; border-radius: 18px; }
+    }
+</style>
+
+<section class="pr-app" id="pr-app">
+    <a href="/" class="back-link">→ العودة للصفحة الرئيسية</a>
+
+    <div class="gallery-head">
+        <h2 class="gallery-title">📊 البرومبتات الأكثر استخداماً</h2>
+        <span class="pill" id="pr-summary"></span>
+    </div>
+
+    <div class="toolbar">
+        <div class="segmented" id="view-switch">
+            <button type="button" class="seg-btn" data-view="folders">حسب المجلد</button>
+            <button type="button" class="seg-btn" data-view="flat">الكل معاً</button>
+        </div>
+
+        <label class="field">
+            <span>الفترة</span>
+            <select id="range-select">
+                <option value="all">كل الفترات</option>
+                <option value="today">اليوم</option>
+                <option value="7d">آخر 7 أيام</option>
+                <option value="30d">آخر 30 يوماً</option>
+                <option value="90d">آخر 90 يوماً</option>
+                <option value="365d">آخر سنة</option>
+                <option value="custom">فترة مخصصة</option>
+            </select>
+        </label>
+        <span class="field" id="custom-range" hidden>
+            <input type="date" class="pr-date" id="from-date" title="من">
+            <span>→</span>
+            <input type="date" class="pr-date" id="to-date" title="إلى">
+        </span>
+
+        <div class="segmented" id="match-switch">
+            <button type="button" class="seg-btn" data-match="strict">مطابقة دقيقة</button>
+            <button type="button" class="seg-btn" data-match="tolerant">وضع التسامح</button>
+        </div>
+        <label class="field" id="threshold-field" hidden>
+            <span>النسبة</span>
+            <input type="range" id="threshold-range" min="50" max="100" step="5">
+            <b id="threshold-label"></b>
+        </label>
+
+        <label class="field">
+            <span>مصدر الصور</span>
+            <select id="source-select">
+                <option value="all">كل المصادر</option>
+            </select>
+        </label>
+
+        <label class="field">
+            <span>الترتيب</span>
+            <select id="sort-select">
+                <option value="count">الأكثر استخداماً</option>
+                <option value="last">الأحدث استخداماً</option>
+            </select>
+        </label>
+
+        <label class="pr-check-field">
+            <input type="checkbox" id="unused-check"> إظهار غير المستخدمة
+        </label>
+
+        <input type="search" class="pr-filter" id="text-filter" placeholder="فلترة البرومبتات بالنص...">
+    </div>
+    <p class="pr-hint" id="mode-hint"></p>
+
+    <div class="pr-list" id="pr-list"></div>
+</section>
+
+<div class="pr-selbar" id="pr-selbar" hidden>
+    <b id="sel-count"></b>
+    <button type="button" class="btn" id="sel-show">عرض الصور</button>
+    <button type="button" class="btn ghost" id="sel-copy">نسخ</button>
+    <button type="button" class="btn ghost" id="sel-clear">إلغاء التحديد</button>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const STORAGE_KEY = 'prompts.prefs.v1';
+    const RANGES = ['all', 'today', '7d', '30d', '90d', '365d', 'custom'];
+    const DEFAULTS = {
+        view: 'folders', match: 'strict', threshold: 85,
+        range: 'all', from: '', to: '', source: 'all',
+        sort: 'count', showUnused: false
+    };
+
+    const app = document.getElementById('pr-app');
+    const listEl = document.getElementById('pr-list');
+    const summaryEl = document.getElementById('pr-summary');
+    const hintEl = document.getElementById('mode-hint');
+    const viewButtons = Array.from(document.querySelectorAll('[data-view]'));
+    const matchButtons = Array.from(document.querySelectorAll('[data-match]'));
+    const rangeSelect = document.getElementById('range-select');
+    const customRange = document.getElementById('custom-range');
+    const fromDate = document.getElementById('from-date');
+    const toDate = document.getElementById('to-date');
+    const thresholdField = document.getElementById('threshold-field');
+    const thresholdRange = document.getElementById('threshold-range');
+    const thresholdLabel = document.getElementById('threshold-label');
+    const sourceSelect = document.getElementById('source-select');
+    const sortSelect = document.getElementById('sort-select');
+    const unusedCheck = document.getElementById('unused-check');
+    const textFilter = document.getElementById('text-filter');
+    const selbar = document.getElementById('pr-selbar');
+    const selCount = document.getElementById('sel-count');
+
+    function readPrefs() {
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch (error) { saved = {}; }
+        const merged = Object.assign({}, DEFAULTS, saved);
+        if (merged.view !== 'flat') merged.view = 'folders';
+        if (merged.match !== 'tolerant') merged.match = 'strict';
+        merged.threshold = Math.min(100, Math.max(50, parseInt(merged.threshold, 10) || DEFAULTS.threshold));
+        if (RANGES.indexOf(merged.range) === -1) merged.range = 'all';
+        if (merged.sort !== 'last') merged.sort = 'count';
+        merged.showUnused = merged.showUnused === true;
+        merged.from = String(merged.from || '');
+        merged.to = String(merged.to || '');
+        merged.source = String(merged.source || 'all');
+        return merged;
+    }
+
+    function savePrefs() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch (error) {}
+    }
+
+    const prefs = readPrefs();
+    const selected = new Set();
+    let data = null;
+    let tagById = new Map();
+    let openFolders = null;
+    let filterText = '';
+    let controller = null;
+    let loadTimer = null;
+    let filterTimer = null;
+    let token = 0;
+
+    function fmtDate(stamp) {
+        const date = new Date(stamp * 1000);
+        const pad = (number) => String(number).padStart(2, '0');
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+    }
+
+    function buildParams() {
+        const params = new URLSearchParams();
+        params.set('mode', prefs.match);
+        params.set('threshold', prefs.threshold);
+        params.set('range', prefs.range);
+        if (prefs.range === 'custom') {
+            if (prefs.from) params.set('from', prefs.from);
+            if (prefs.to) params.set('to', prefs.to);
+        }
+        params.set('source_filter', prefs.source);
+        return params;
+    }
+
+    function applyPrefsToUi() {
+        viewButtons.forEach((button) => button.classList.toggle('active', button.dataset.view === prefs.view));
+        matchButtons.forEach((button) => button.classList.toggle('active', button.dataset.match === prefs.match));
+        rangeSelect.value = prefs.range;
+        customRange.hidden = prefs.range !== 'custom';
+        fromDate.value = prefs.from;
+        toDate.value = prefs.to;
+        thresholdField.hidden = prefs.match !== 'tolerant';
+        thresholdRange.value = prefs.threshold;
+        thresholdLabel.textContent = prefs.threshold + '%';
+        sortSelect.value = prefs.sort;
+        unusedCheck.checked = prefs.showUnused;
+        hintEl.textContent = prefs.match === 'tolerant'
+            ? 'وضع التسامح: يُحتسب البرومبت إذا وُجدت ' + prefs.threshold + '% على الأقل من كلماته في برومبت الصورة، بأي ترتيب وبوجود كلمات زائدة.'
+            : 'مطابقة دقيقة: يُحتسب البرومبت إذا ورد نصه كاملاً في برومبت الصورة، مع تجاهل الفواصل والأسطر وحالة الأحرف.';
+    }
+
+    function rebuildSourceOptions() {
+        const sources = data.sources || [];
+        let reset = false;
+        if (prefs.source !== 'all' && sources.indexOf(prefs.source) === -1) {
+            prefs.source = 'all';
+            savePrefs();
+            reset = true;
+        }
+        sourceSelect.innerHTML = '<option value="all">كل المصادر</option>' +
+            sources.map((name) => '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + '</option>').join('');
+        sourceSelect.value = prefs.source;
+        return reset;
+    }
+
+    function compareBy(first, second) {
+        if (prefs.sort === 'last') {
+            return (second.last - first.last) || (second.count - first.count) || (first.order - second.order);
+        }
+        return (second.count - first.count) || (second.last - first.last) || (first.order - second.order);
+    }
+
+    function visibleTags() {
+        if (!data) return [];
+        return data.tags.filter((tag) => {
+            if (!prefs.showUnused && tag.count === 0) return false;
+            if (!filterText) return true;
+            return (tag.text + ' ' + tag.desc + ' ' + tag.folder).toLowerCase().indexOf(filterText) !== -1;
+        });
+    }
+
+    function rowHtml(tag, rank, showFolder) {
+        const isSelected = selected.has(tag.id);
+        const folderTag = showFolder ? '<span class="pr-folder-tag">' + escapeHtml(tag.folder) + '</span>' : '';
+        const descHtml = tag.desc ? '<div class="pr-desc">' + escapeHtml(tag.desc) + '</div>' : '';
+        return '<div class="pr-row' + (isSelected ? ' selected' : '') + (tag.count ? '' : ' unused') + '" data-id="' + tag.id + '">' +
+            '<input type="checkbox" class="pr-check"' + (isSelected ? ' checked' : '') + ' aria-label="تحديد">' +
+            '<span class="pr-rank">' + rank + '</span>' +
+            '<div class="pr-main" data-act="open" title="' + escapeHtml(tag.text) + '">' +
+                '<div class="pr-text">' + escapeHtml(tag.text) + '</div>' + descHtml + folderTag +
+            '</div>' +
+            '<div class="pr-meta" data-act="open">' +
+                '<span class="pr-count">' + tag.count + '</span>' +
+                '<span class="pr-when">' + (tag.last ? fmtDate(tag.last) : '—') + '</span>' +
+            '</div>' +
+            '<button type="button" class="icon-btn small" data-act="copy" title="نسخ البرومبت">⧉</button>' +
+        '</div>';
+    }
+
+    function emptyMessage() {
+        if (!prefs.showUnused && !filterText && data.total_tags > 0) {
+            return 'لا توجد برومبتات مستخدمة ضمن هذه الإعدادات. جرّب وضع التسامح، أو غيّر الفترة، أو فعّل «إظهار غير المستخدمة».';
+        }
+        return 'لا توجد نتائج مطابقة.';
+    }
+
+    function render() {
+        if (!data) return;
+        summaryEl.textContent = data.total_images.toLocaleString('en-US') + ' صورة · ' + data.used_tags + ' من ' + data.total_tags + ' برومبت مستخدم';
+
+        if (data.error) {
+            listEl.innerHTML = '<div class="empty">' + escapeHtml(data.error) + '</div>';
+            updateSelectionBar();
+            return;
+        }
+
+        const tags = visibleTags();
+        if (!tags.length) {
+            listEl.innerHTML = '<div class="empty">' + escapeHtml(emptyMessage()) + '</div>';
+            updateSelectionBar();
+            return;
+        }
+
+        if (prefs.view === 'flat') {
+            const rows = tags.slice().sort(compareBy).map((tag, index) => rowHtml(tag, index + 1, true)).join('');
+            listEl.innerHTML = '<div class="pr-panel">' + rows + '</div>';
+        } else {
+            const groups = new Map();
+            tags.forEach((tag) => {
+                if (!groups.has(tag.folder)) groups.set(tag.folder, []);
+                groups.get(tag.folder).push(tag);
+            });
+            const folderMap = new Map(data.folders.map((folder) => [folder.name, folder]));
+            const names = Array.from(groups.keys()).sort((a, b) => compareBy(folderMap.get(a), folderMap.get(b)));
+            if (openFolders === null) openFolders = new Set(names.slice(0, 3));
+            const forceOpen = filterText !== '';
+
+            listEl.innerHTML = names.map((name) => {
+                const folder = folderMap.get(name);
+                const rows = groups.get(name).sort(compareBy).map((tag, index) => rowHtml(tag, index + 1, false)).join('');
+                const isOpen = forceOpen || openFolders.has(name);
+                return '<details class="pr-folder" data-folder="' + escapeHtml(name) + '"' + (isOpen ? ' open' : '') + '>' +
+                    '<summary>' +
+                        '<span class="pr-folder-name">' + escapeHtml(name) + '</span>' +
+                        '<span class="pill">' + folder.count + ' صورة</span>' +
+                        '<span class="pill">' + folder.tags + ' برومبت</span>' +
+                        '<button type="button" class="copy-button" data-act="select-folder">تحديد الكل</button>' +
+                    '</summary>' +
+                    '<div>' + rows + '</div>' +
+                '</details>';
+            }).join('');
+        }
+        updateSelectionBar();
+    }
+
+    function updateSelectionBar() {
+        selbar.hidden = selected.size === 0;
+        selCount.textContent = selected.size + ' محدد';
+    }
+
+    function syncSelectionUi() {
+        listEl.querySelectorAll('.pr-row').forEach((row) => {
+            const isSelected = selected.has(row.dataset.id);
+            row.classList.toggle('selected', isSelected);
+            const box = row.querySelector('.pr-check');
+            if (box) box.checked = isSelected;
+        });
+        updateSelectionBar();
+    }
+
+    function selectedTexts() {
+        return Array.from(selected)
+            .map((id) => tagById.get(id))
+            .filter(Boolean)
+            .map((tag) => tag.text);
+    }
+
+    function flashButton(button, text) {
+        const original = button.textContent;
+        button.textContent = text;
+        setTimeout(() => { button.textContent = original; }, 1400);
+    }
+
+    function openImages(ids) {
+        if (!ids.length) return;
+        const params = buildParams();
+        params.set('tags', ids.join(','));
+        window.location.href = '/prompt-images?' + params.toString();
+    }
+
+    function selectFolder(name) {
+        const ids = visibleTags().filter((tag) => tag.folder === name).map((tag) => tag.id);
+        const allSelected = ids.every((id) => selected.has(id));
+        ids.forEach((id) => { if (allSelected) selected.delete(id); else selected.add(id); });
+        syncSelectionUi();
+    }
+
+    async function load() {
+        const myToken = ++token;
+        if (controller) controller.abort();
+        controller = new AbortController();
+        app.classList.add('busy');
+        if (!data) listEl.innerHTML = '<div class="sentinel"><span class="spinner"></span></div>';
+
+        try {
+            const response = await fetch('/api/prompts/stats?' + buildParams().toString(), { signal: controller.signal });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const result = await response.json();
+            if (myToken !== token) return;
+            data = result;
+            tagById = new Map(result.tags.map((tag) => [tag.id, tag]));
+            if (rebuildSourceOptions()) {
+                scheduleLoad(0);
+                return;
+            }
+            render();
+        } catch (error) {
+            if (error.name !== 'AbortError') {
+                console.error('Stats error:', error);
+                listEl.innerHTML = '<div class="empty">تعذر تحميل الإحصائيات. تأكد أن الخادم يعمل.</div>';
+            }
+        } finally {
+            if (myToken === token) app.classList.remove('busy');
+        }
+    }
+
+    function scheduleLoad(delay) {
+        clearTimeout(loadTimer);
+        loadTimer = setTimeout(load, delay);
+    }
+
+    listEl.addEventListener('click', (event) => {
+        const summary = event.target.closest('summary');
+        if (summary) {
+            event.preventDefault();
+            const details = summary.parentElement;
+            const name = details.dataset.folder;
+            if (event.target.closest('[data-act="select-folder"]')) {
+                selectFolder(name);
+                return;
+            }
+            details.open = !details.open;
+            if (details.open) openFolders.add(name); else openFolders.delete(name);
+            return;
+        }
+
+        const actionEl = event.target.closest('[data-act]');
+        if (!actionEl) return;
+        const row = actionEl.closest('.pr-row');
+        if (!row) return;
+        const tag = tagById.get(row.dataset.id);
+        if (!tag) return;
+
+        if (actionEl.dataset.act === 'open') {
+            if (tag.count > 0) openImages([tag.id]);
+        } else if (actionEl.dataset.act === 'copy') {
+            copyToClipboard(tag.text);
+            flashButton(actionEl, '✓');
+        }
+    });
+
+    listEl.addEventListener('change', (event) => {
+        if (!event.target.classList.contains('pr-check')) return;
+        const id = event.target.closest('.pr-row').dataset.id;
+        if (event.target.checked) selected.add(id); else selected.delete(id);
+        syncSelectionUi();
+    });
+
+    document.getElementById('sel-show').addEventListener('click', () => openImages(Array.from(selected)));
+    document.getElementById('sel-copy').addEventListener('click', (event) => {
+        copyToClipboard(selectedTexts().join('\n\n'));
+        flashButton(event.currentTarget, 'تم النسخ ✓');
+    });
+    document.getElementById('sel-clear').addEventListener('click', () => {
+        selected.clear();
+        syncSelectionUi();
+    });
+
+    viewButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            prefs.view = button.dataset.view;
+            savePrefs();
+            applyPrefsToUi();
+            render();
+        });
+    });
+
+    matchButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            if (prefs.match === button.dataset.match) return;
+            prefs.match = button.dataset.match;
+            savePrefs();
+            applyPrefsToUi();
+            scheduleLoad(0);
+        });
+    });
+
+    rangeSelect.addEventListener('change', () => {
+        prefs.range = rangeSelect.value;
+        savePrefs();
+        applyPrefsToUi();
+        scheduleLoad(0);
+    });
+
+    fromDate.addEventListener('change', () => {
+        prefs.from = fromDate.value;
+        savePrefs();
+        scheduleLoad(200);
+    });
+
+    toDate.addEventListener('change', () => {
+        prefs.to = toDate.value;
+        savePrefs();
+        scheduleLoad(200);
+    });
+
+    thresholdRange.addEventListener('input', () => {
+        prefs.threshold = parseInt(thresholdRange.value, 10);
+        thresholdLabel.textContent = prefs.threshold + '%';
+        savePrefs();
+        applyPrefsToUi();
+        scheduleLoad(350);
+    });
+
+    sourceSelect.addEventListener('change', () => {
+        prefs.source = sourceSelect.value;
+        savePrefs();
+        scheduleLoad(0);
+    });
+
+    sortSelect.addEventListener('change', () => {
+        prefs.sort = sortSelect.value;
+        savePrefs();
+        render();
+    });
+
+    unusedCheck.addEventListener('change', () => {
+        prefs.showUnused = unusedCheck.checked;
+        savePrefs();
+        render();
+    });
+
+    textFilter.addEventListener('input', () => {
+        clearTimeout(filterTimer);
+        filterTimer = setTimeout(() => {
+            filterText = textFilter.value.trim().toLowerCase();
+            render();
+        }, 150);
+    });
+
+    applyPrefsToUi();
+    load();
+});
+</script>
+{% endblock %}

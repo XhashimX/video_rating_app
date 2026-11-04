@@ -1,105 +1,14 @@
---- START OF FILE index.html ---
 {% extends "base.html" %}
 
 {% block title %}متصفح الصور - الصفحة الرئيسية{% endblock %}
 
-{% block top_controls %}
-    {% if download_images %}
-    <div class="page-info">
-        <p>عرض {{ download_images|length }} صورة في هذه الصفحة (الإجمالي: {{ total_images }} صورة)</p>
-        
-        <div class="controls-bar">
-            <form method="get" action="{{ url_for('index') }}" style="display: flex; gap: 20px; flex-wrap: wrap; justify-content: center;">
-                
-                <div class="control-group">
-                    <label for="sort_by">ترتيب حسب:</label>
-                    <select name="sort_by" id="sort_by" onchange="this.form.submit()">
-                        <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>الأحدث أولاً</option>
-                        <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>الأقدم أولاً</option>
-                        <option value="alpha_asc" {% if sort_by == 'alpha_asc' %}selected{% endif %}>أبجدياً (A-Z)</option>
-                        <option value="alpha_desc" {% if sort_by == 'alpha_desc' %}selected{% endif %}>أبجدياً (Z-A)</option>
-                        <option value="random" {% if sort_by == 'random' %}selected{% endif %}>عشوائي (Shuffle)</option>
-                    </select>
-                </div>
-
-                <div class="control-group">
-                    <label for="per_page">الصور في الصفحة:</label>
-                    <select name="per_page" id="per_page" onchange="this.form.submit()">
-                        {% for num in [25, 50, 75, 100, 150, 200] %}
-                        <option value="{{ num }}" {% if num == per_page %}selected{% endif %}>{{ num }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-            </form>
-        </div>
-    </div>
-    {% endif %}
-{% endblock %}
-
 {% block content %}
-<div class="section">
-    <div class="section-header">
-        <h2 class="section-title">الكاش الرئيسي (Downloads + Dib + Extra)</h2>
-    </div>
-
-    {% if download_images %}
-        <div class="images-grid">
-            {% for image in download_images %}
-            <div class="image-card" 
-                 data-image-path="{{ image.relative_path }}"
-                 data-image-name="{{ image.name | e }}"
-                 data-model-name="{{ image.model_name | default('غير معروف') | e }}"
-                 data-prompt-data="{{ image.prompt_data | e }}"
-                 data-source-group="{{ image.source_group | default('') }}">
-                
-                <span class="favorite-star {% if image.is_favorite %}favorited{% endif %}" onclick="toggleFavorite(this, event)">★</span>
-                <div class="image-content">
-                    <!-- الصورة الآن تستخدم كلاس gallery-img ولا تستدعي الميتا داتا -->
-                    <img class="gallery-img" src="/image/{{ image.relative_path }}" alt="{{ image.name }}" loading="lazy">
-                    <div class="image-info">
-                        <div class="image-name">{{ image.name }}</div>
-                        <!-- الزر المخصص للميتا داتا -->
-                        <button class="exif-toggle-btn" onclick="toggleExifData(this, event)">ℹ️ عرض الميتا داتا (EXIF)</button>
-                        <div class="exif-data"></div>
-                    </div>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-
-        <div class="pagination-controls">
-            {% if page > 1 %}
-                <a href="{{ url_for('index', page=page-1, per_page=per_page, sort_by=sort_by) }}">→ الصفحة السابقة</a>
-            {% else %}
-                <span class="disabled">→ الصفحة السابقة</span>
-            {% endif %}
-
-            <span class="current-page">صفحة {{ page }} من {{ total_pages }}</span>
-
-            {% if page < total_pages %}
-                <a href="{{ url_for('index', page=page+1, per_page=per_page, sort_by=sort_by) }}">الصفحة التالية ←</a>
-            {% else %}
-                <span class="disabled">الصفحة التالية ←</span>
-            {% endif %}
-        </div>
-
-    {% else %}
-        <div class="no-images">لا توجد صور. قم بتشغيل `scan.py` أولاً.</div>
-    {% endif %}
+<div class="chips">
+    <a class="chip" href="/prompts">📊 البرومبتات الأكثر استخداماً</a>
+    {% for folder in tiktok_folders %}
+    <a class="chip" href="/folder/{{ folder.name }}">📁 {{ folder.name }}</a>
+    {% endfor %}
 </div>
 
-<div class="section">
-    <h2>المجلدات الأخرى</h2>
-    {% if tiktok_folders %}
-        <div class="folders-grid">
-            {% for folder in tiktok_folders %}
-            <div class="folder-card">
-                <a href="/folder/{{ folder.name }}">📁 {{ folder.name }}</a>
-            </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        <div class="no-images">لا توجد مجلدات</div>
-    {% endif %}
-</div>
+{% include "_gallery.html" %}
 {% endblock %}

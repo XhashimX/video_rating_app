@@ -97,7 +97,7 @@ class TopCutCleanerApp:
         self.listbox.select_set(0, tk.END)
 
     def get_blacklist(self):
-        """تحليل ملفات Elo لاستخراج أعلى 25"""
+        """تحليل ملفات Elo لاستخراج أعلى 100"""
         banned_names = set()
         banned_sizes = set()
         
@@ -121,14 +121,14 @@ class TopCutCleanerApp:
                             'file_size': info.get('file_size', 0)
                         })
                 
-                # ترتيب تنازلي وأخذ أعلى 25
-                top_25 = sorted(items_list, key=lambda x: x['rating'], reverse=True)[:25]
+                # ترتيب تنازلي وأخذ أعلى 100
+                top_100 = sorted(items_list, key=lambda x: x['rating'], reverse=True)[:100]
                 
-                for item in top_25:
+                for item in top_100:
                     banned_names.add(item['name'])
                     banned_sizes.add(item['file_size'])
                     
-                self.log(f"Loaded Top 25 from: {os.path.basename(path)}")
+                self.log(f"Loaded Top 100 from: {os.path.basename(path)}")
                 
             except Exception as e:
                 self.log(f"Error reading {os.path.basename(path)}: {e}")
@@ -188,7 +188,7 @@ class TopCutCleanerApp:
                     # خطوة الحذف
                     for v, r, s in zip(videos, ratings, sizes):
                         if (v in banned_names) or (s in banned_sizes):
-                            removed_count += 1 # تم الحذف لأنه من التوب 25
+                            removed_count += 1 # تم الحذف لأنه من التوب 100
                         else:
                             new_videos.append(v)
                             new_ratings.append(r)

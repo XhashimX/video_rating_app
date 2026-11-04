@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}صور البرومبتات المحددة{% endblock %}
+
+{% block content %}
+<style>
+    .sel-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 14px; padding: 10px 16px; }
+    .sel-box summary { cursor: pointer; color: var(--muted); }
+    .sel-box ul { list-style: none; margin-top: 10px; display: grid; gap: 8px; max-height: 260px; overflow-y: auto; }
+    .sel-box li { font-size: 0.88rem; unicode-bidi: plaintext; text-align: start; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+    .sel-box li b { color: var(--accent); }
+</style>
+
+<a href="/prompts" class="back-link">→ العودة لقائمة البرومبتات</a>
+
+{% if selected_tags %}
+<details class="sel-box">
+    <summary>البرومبتات المحددة ({{ selected_tags|length }}) · {{ mode_label }}</summary>
+    <ul>
+        {% for tag in selected_tags %}
+        <li><b>{{ tag.folder }}</b> — {{ tag.text }}</li>
+        {% endfor %}
+    </ul>
+</details>
+{% endif %}
+
+{% include "_gallery.html" %}
+{% endblock %}

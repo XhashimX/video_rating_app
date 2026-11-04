@@ -1,228 +1,324 @@
---- START OF FILE base.html ---
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
     <title>{% block title %}متصفح الصور{% endblock %}</title>
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { background-color: #1a1a1a; color: #ffffff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; }
-        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
-        h1, h2 { text-align: center; color: #4CAF50; }
-        
-        .page-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #333; gap: 15px; }
-        
-        .nav-buttons a { background-color: #4CAF50; color: white; padding: 10px 15px; text-decoration: none; border-radius: 5px; margin-right: 10px; transition: background-color 0.3s ease; }
-        .nav-buttons a:hover { background-color: #45a049; }
-        
-        .section-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 10px; }
-        .section-header h2 { margin-bottom: 0; }
-        .section { margin-bottom: 40px; background-color: #2d2d2d; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3); }
-        
-        .folders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px; }
-        .folder-card { background-color: #3d3d3d; padding: 15px; border-radius: 8px; text-align: center; transition: transform 0.3s ease, background-color 0.3s ease; cursor: pointer; }
-        .folder-card:hover { transform: translateY(-5px); background-color: #4d4d4d; }
-        .folder-card a { color: #ffffff; text-decoration: none; font-weight: bold; }
-        
-        .images-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; align-items: start; }
-        .image-card { background-color: #3d3d3d; border-radius: 10px; overflow: hidden; transition: transform 0.3s ease; position: relative; }
-        .image-card:hover { transform: scale(1.05); }
-        .image-card img { width: 100%; height: auto; display: block; }
-        
-        .gallery-img { cursor: zoom-in; }
-        
-        .image-info { padding: 15px; }
-        .image-name { font-weight: bold; margin-bottom: 10px; word-break: break-all; }
-        
-        .exif-toggle-btn {
-            background-color: #444;
-            color: #fff;
-            border: 1px solid #666;
-            padding: 8px;
-            border-radius: 5px;
-            cursor: pointer;
-            width: 100%;
-            margin-top: 5px;
-            font-size: 0.9em;
-            transition: background-color 0.2s;
+        :root {
+            --bg: #000000;
+            --surface: #0b0b0d;
+            --surface-2: #141418;
+            --line: rgba(255, 255, 255, 0.09);
+            --line-strong: rgba(255, 255, 255, 0.18);
+            --text: #f2f2f5;
+            --muted: #8b8b96;
+            --accent: #8b7bff;
+            --accent-soft: rgba(139, 123, 255, 0.18);
+            --danger: #ff6b6b;
+            --star: #ffd23f;
+            --success: #4cd964;
+            --header-h: 64px;
+            --radius: 14px;
         }
-        .exif-toggle-btn:hover { background-color: #555; border-color: #4CAF50; }
+        * { margin: 0; padding: 0; box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #2a2a31 transparent; }
+        [hidden] { display: none !important; }
+        html { color-scheme: dark; }
+        body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; min-height: 100vh; }
+        a { color: inherit; text-decoration: none; }
+        button, input, select, textarea { font: inherit; color: inherit; }
+        button { cursor: pointer; }
+        .container { max-width: 1800px; margin: 0 auto; padding: 20px; }
 
-        .favorite-star { position: absolute; top: 10px; left: 10px; font-size: 28px; color: #888; cursor: pointer; text-shadow: 0 0 5px rgba(0,0,0,0.7); transition: color 0.2s, transform 0.2s; z-index: 10; }
-        .favorite-star:hover { transform: scale(1.2); }
-        .favorite-star.favorited { color: #FFD700; }
-        
-        .exif-data { background-color: #1a1a1a; padding: 15px; border-radius: 5px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 14px; max-height: 400px; overflow-y: auto; display: none; margin-top: 10px; text-align: right; cursor: text; }
-        .exif-section { margin-bottom: 15px; }
-        .exif-title { color: #4CAF50; font-weight: bold; margin-bottom: 8px; border-bottom: 1px solid #444; padding-bottom: 5px; font-size: 1.1em; display: flex; justify-content: space-between; align-items: center; }
-        .exif-content { color: #e0e0e0; word-break: break-word; white-space: pre-wrap; line-height: 1.5; padding-right: 5px; }
-        .exif-settings p { margin: 4px 0; }
-        .exif-settings strong { color: #cccccc; margin-left: 5px; }
-        .loading { text-align: center; color: #4CAF50; font-style: italic; }
-        
-        .back-button, .action-button { display: inline-block; background-color: #4CAF50; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-bottom: 20px; transition: background-color 0.3s ease; border: none; cursor: pointer; }
-        .back-button:hover, .action-button:hover { background-color: #45a049; }
-        .no-images { text-align: center; color: #888; font-style: italic; padding: 40px; }
-        .copy-button { background-color: #555; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8em; margin-right: 5px; transition: background-color 0.2s ease; }
-        .copy-button:hover { background-color: #777; }
-        
-        .search-container { flex-grow: 1; max-width: 500px; }
-        .search-container form { display: flex; }
-        .search-container input[type="search"] { width: 100%; padding: 10px; border: 1px solid #555; background-color: #333; color: white; border-radius: 5px 0 0 5px; }
-        .search-container button { padding: 10px 15px; border: none; background-color: #4CAF50; color: white; cursor: pointer; border-radius: 0 5px 5px 0; }
-        
-        .pagination-controls { display: flex; justify-content: center; align-items: center; margin-top: 30px; gap: 10px; flex-wrap: wrap; }
-        .pagination-controls a, .pagination-controls span { padding: 8px 15px; background-color: #3d3d3d; color: white; text-decoration: none; border-radius: 5px; }
-        .pagination-controls a:hover { background-color: #4CAF50; }
-        .pagination-controls .current-page { background-color: #45a049; font-weight: bold; }
-        .pagination-controls .disabled { color: #777; background-color: #2a2a2a; cursor: not-allowed; }
-        .page-info { text-align: center; margin-top: 15px; color: #aaa; }
-        .per-page-selector { display: flex; align-items: center; gap: 8px; }
-        .per-page-selector select { background-color: #333; color: white; border: 1px solid #555; padding: 5px; border-radius: 5px; }
-
-        .controls-bar {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 20px;
-            flex-wrap: wrap;
-            background-color: #333;
-            padding: 10px;
-            border-radius: 8px;
-            margin: 10px 0;
+        .topbar { 
+            position: sticky; 
+            top: 0; 
+            z-index: 100; 
+            background: rgba(0, 0, 0, 0.78); 
+            backdrop-filter: blur(18px) saturate(140%); 
+            -webkit-backdrop-filter: blur(18px) saturate(140%); 
+            border-bottom: 1px solid var(--line); 
+            transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
         }
-        .control-group { display: flex; align-items: center; gap: 8px; }
-        .control-group label { color: #ccc; font-size: 0.9em; }
-        .control-group select { background-color: #222; color: white; border: 1px solid #555; padding: 6px; border-radius: 5px; cursor: pointer; }
-        .control-group select:hover { border-color: #4CAF50; }
+        .topbar.scroll-hidden {
+            transform: translateY(-100%);
+        }
+        .topbar-inner { max-width: 1800px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 16px; }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; white-space: nowrap; }
+        .brand-dot { width: 11px; height: 11px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #4fd1c5); box-shadow: 0 0 14px var(--accent); }
+        .search-form { flex: 1; max-width: 760px; margin-inline: auto; display: flex; align-items: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; transition: border-color 0.2s, box-shadow 0.2s; }
+        .search-form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+        .search-icon { display: flex; padding-inline: 14px 4px; color: var(--muted); }
+        .search-form input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; padding: 10px 10px; }
+        .search-form input::placeholder { color: var(--muted); }
+        .search-form select { background: transparent; border: none; outline: none; padding: 10px 16px; border-inline-start: 1px solid var(--line); color: var(--muted); cursor: pointer; }
+        .search-form select option { background: #111; color: #fff; }
+        .nav-icons { display: flex; gap: 6px; }
+        .icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; height: 40px; padding: 0 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; color: var(--text); transition: background 0.2s, border-color 0.2s; }
+        .icon-btn:hover { background: #1d1d23; border-color: var(--line-strong); }
+        .icon-btn .label { font-size: 0.85rem; color: var(--muted); }
+        .btn { background: var(--accent); color: #0a0a0a; border: none; border-radius: 10px; padding: 8px 18px; font-weight: 600; transition: filter 0.2s; }
+        .btn:hover { filter: brightness(1.12); }
 
-        #notes-textarea { width: 100%; height: 150px; background-color: #333; color: #fff; border: 1px solid #555; padding: 10px; border-radius: 5px; resize: vertical; margin-bottom: 10px; }
+        .back-link { display: inline-block; color: var(--muted); margin-bottom: 6px; transition: color 0.2s; }
+        .back-link:hover { color: var(--text); }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+        .chip { background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; font-size: 0.9rem; transition: background 0.2s, border-color 0.2s; }
+        .chip:hover { background: var(--accent-soft); border-color: var(--accent); }
 
-        .models-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
-        .model-card { background-color: #3d3d3d; border-radius: 10px; overflow: hidden; transition: transform 0.3s ease, box-shadow 0.3s ease; display: flex; flex-direction: column; }
-        .model-card:hover { transform: translateY(-5px); box-shadow: 0 8px 15px rgba(0, 0, 0, 0.4); }
-        .model-card a { text-decoration: none; color: white; display: flex; flex-direction: column; height: 100%; }
-        .model-preview-img { width: 100%; height: 200px; object-fit: cover; background-color: #2a2a2a; }
-        .model-card-info { padding: 15px; display: flex; flex-direction: column; justify-content: space-between; flex-grow: 1; }
-        .model-card-name { font-weight: bold; font-size: 1.1em; margin-bottom: 8px; word-break: break-all; }
-        .model-card-count { font-size: 0.9em; color: #b0b0b0; align-self: flex-start; }
+        .gallery-head { display: flex; align-items: center; gap: 12px; margin: 8px 0 14px; flex-wrap: wrap; }
+        .gallery-title { font-size: 1.35rem; font-weight: 700; }
+        .pill { background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); font-size: 0.82rem; padding: 3px 12px; border-radius: 999px; }
+        
+        .toolbar { 
+            position: sticky; 
+            top: var(--header-h); 
+            z-index: 50; 
+            display: flex; 
+            flex-wrap: wrap; 
+            align-items: center; 
+            gap: 10px 18px; 
+            padding: 10px 14px; 
+            margin-bottom: 16px; 
+            background: rgba(10, 10, 12, 0.85); 
+            backdrop-filter: blur(14px); 
+            -webkit-backdrop-filter: blur(14px); 
+            border: 1px solid var(--line); 
+            border-radius: var(--radius); 
+            transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), top 0.32s ease;
+        }
+        .toolbar.scroll-hidden {
+            transform: translateY(calc(-100% - var(--header-h) - 20px));
+        }
 
-        /* Lightbox (عارض ملء الشاشة) Styles */
-        #lightbox-modal {
-            display: none;
+        .field { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.85rem; }
+        .field select, .field input[type="number"] { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; color: var(--text); outline: none; }
+        .field input[type="number"] { width: 86px; }
+        .field select:focus, .field input:focus { border-color: var(--accent); }
+        .field input[type="range"] { accent-color: var(--accent); width: 120px; }
+        .segmented { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
+        .seg-btn { background: transparent; border: none; border-radius: 8px; padding: 4px 12px; color: var(--muted); font-size: 0.85rem; transition: background 0.2s, color 0.2s; }
+        .seg-btn:hover { color: var(--text); }
+        .seg-btn.active { background: var(--accent); color: #0a0a0a; font-weight: 600; }
+        .small { min-width: 34px; height: 34px; padding: 0 8px; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--tile, 220px), 100%), 1fr)); gap: 10px; transition: opacity 0.2s; }
+        .gallery.busy .grid { opacity: 0.45; }
+        .card { position: relative; aspect-ratio: var(--ratio, 1 / 1); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; cursor: zoom-in; isolation: isolate; }
+        .card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.25s ease, transform 0.35s ease; }
+        .card img.loaded { opacity: 1; }
+        .card:hover img { transform: scale(1.04); }
+        .card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent 45%); opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+        .card:hover::after { opacity: 1; }
+        .card.broken { background: repeating-linear-gradient(45deg, #111, #111 10px, #161616 10px, #161616 20px); }
+        .caption { position: absolute; bottom: 8px; inset-inline: 10px; z-index: 2; font-size: 0.75rem; color: #e8e8ee; opacity: 0; transition: opacity 0.2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+        .card:hover .caption { opacity: 1; }
+        
+        .card-btn { position: absolute; top: 8px; z-index: 3; width: 32px; height: 32px; border-radius: 50%; border: none; background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(6px); color: #cfcfd6; opacity: 0; transition: opacity 0.2s, transform 0.2s, color 0.2s, background-color 0.2s; display: inline-flex; align-items: center; justify-content: center; }
+        .card-btn:hover { transform: scale(1.12); color: #fff; background: rgba(0, 0, 0, 0.85); }
+        .card-btn.star { left: 8px; font-size: 17px; }
+        .card-btn.info { right: 8px; font: italic 700 15px Georgia, serif; }
+        .card-btn.copy-prompt { right: 46px; font-size: 14px; }
+        .card-btn.copied { color: var(--success) !important; font-weight: bold; }
+        .card-btn.favorited { color: var(--star); }
+        .card:hover .card-btn, .card-btn.favorited { opacity: 1; }
+        @media (hover: none) {
+            .card-btn { opacity: 0.9; }
+            .caption { opacity: 1; }
+        }
+
+        #prompt-hover-popup {
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background-color: rgba(0, 0, 0, 0.95);
-            z-index: 9999;
-            justify-content: center;
-            align-items: center;
-            overflow: hidden; /* لمنع ظهور شريط التمرير عند الدوران */
+            z-index: 10060;
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(6px);
+            transition: opacity 0.18s ease, transform 0.18s ease;
+            max-width: 380px;
+            min-width: 200px;
+            background: rgba(14, 14, 18, 0.94);
+            border: 1px solid var(--line-strong);
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-radius: 12px;
+            padding: 10px 14px;
+            color: #f0f0f5;
+            font-size: 0.83rem;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-height: 220px;
+            overflow-y: hidden;
+            text-align: right;
+            direction: rtl;
         }
-        #lightbox-img {
-            max-width: 95vw;
-            max-height: 95vh;
-            object-fit: contain; /* لضمان ملء الشاشة مع الحفاظ على الأبعاد */
-            transition: transform 0.3s ease;
+        #prompt-hover-popup.visible {
+            opacity: 1;
+            transform: translateY(0);
         }
-        .lightbox-close {
-            position: absolute;
-            top: 20px;
-            right: 30px;
-            color: #ccc;
-            font-size: 50px;
-            font-weight: bold;
-            cursor: pointer;
-            z-index: 10000;
-            transition: color 0.2s;
-        }
-        .lightbox-close:hover { color: white; }
-        .lightbox-nav {
-            position: absolute;
-            top: 50%;
-            transform: translateY(-50%);
-            background: rgba(0, 0, 0, 0.6);
-            color: white;
-            border: none;
-            font-size: 40px;
-            padding: 20px;
-            cursor: pointer;
-            z-index: 10000;
-            transition: background 0.2s;
-            border-radius: 10px;
-        }
-        .lightbox-nav:hover { background: rgba(76, 175, 80, 0.8); }
+
+        .empty { text-align: center; color: var(--muted); padding: 70px 20px; }
+        .sentinel { display: flex; justify-content: center; padding: 28px 0; }
+        .spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--line-strong); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .end-note { text-align: center; color: var(--muted); padding: 26px 0; font-size: 0.85rem; }
+        .pager { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 26px 0 10px; flex-wrap: wrap; }
+        .pager button { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px; transition: border-color 0.2s; }
+        .pager button:hover:not(:disabled) { border-color: var(--accent); }
+        .pager button:disabled { opacity: 0.35; cursor: not-allowed; }
+        .pager .page-box { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+        .pager input { width: 70px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; text-align: center; outline: none; }
+        .pager input:focus { border-color: var(--accent); }
+
+        .models-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+        .model-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; transition: transform 0.25s, border-color 0.25s; }
+        .model-card:hover { transform: translateY(-4px); border-color: var(--accent); }
+        .model-card a { display: flex; flex-direction: column; height: 100%; }
+        .model-preview-img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #111; display: block; }
+        .model-card-info { padding: 12px 14px; }
+        .model-card-name { font-weight: 600; word-break: break-all; }
+        .model-card-count { font-size: 0.85rem; color: var(--muted); }
+
+        .notes-panel { position: fixed; top: calc(var(--header-h) + 8px); left: 16px; width: min(440px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 14px; z-index: 150; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8); }
+        .notes-panel h3 { margin-bottom: 10px; font-size: 1rem; }
+        #notes-textarea { width: 100%; height: 200px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; resize: vertical; outline: none; margin-bottom: 10px; }
+        #notes-textarea:focus { border-color: var(--accent); }
+
+        .drawer { position: fixed; top: 0; bottom: 0; right: 0; width: min(520px, 100vw); background: var(--surface); border-inline-start: 1px solid var(--line-strong); transform: translateX(100%); transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); z-index: 10050; display: flex; flex-direction: column; box-shadow: -20px 0 60px rgba(0, 0, 0, 0.6); }
+        .drawer.open { transform: none; }
+        .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+        .drawer-title { direction: ltr; font-size: 0.85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .drawer-scroll { flex: 1; overflow-y: auto; padding: 16px; }
+        .drawer-thumb { width: 100%; max-height: 220px; object-fit: contain; background: #050505; border-radius: 12px; margin-bottom: 16px; display: block; }
+        .loading { text-align: center; color: var(--accent); padding: 20px; }
+        .exif-section { margin-bottom: 18px; }
+        .exif-title { color: var(--accent); font-weight: 600; margin-bottom: 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+        .exif-content { color: #dcdce2; word-break: break-word; white-space: pre-wrap; line-height: 1.6; unicode-bidi: plaintext; text-align: start; font-size: 0.92rem; }
+        .exif-settings p { margin: 4px 0; }
+        .exif-settings strong { color: #b9b9c4; margin-left: 5px; }
+        .copy-button { background: var(--surface-2); border: 1px solid var(--line); color: var(--text); padding: 3px 12px; border-radius: 8px; font-size: 0.78rem; transition: border-color 0.2s; }
+        .copy-button:hover { border-color: var(--accent); }
+
+        #lightbox-modal { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.96); z-index: 10000; justify-content: center; align-items: center; overflow: hidden; }
+        #lightbox-img { max-width: 95vw; max-height: 95vh; object-fit: contain; transition: transform 0.3s ease; }
+        .lb-btn { position: absolute; top: 18px; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line-strong); background: rgba(20, 20, 24, 0.8); color: #ddd; font-size: 28px; z-index: 10001; transition: background 0.2s; }
+        .lb-btn:hover { background: var(--accent); color: #0a0a0a; }
+        .lb-close { right: 24px; }
+        .lb-info { right: 80px; font: italic 700 20px Georgia, serif; }
+        .lightbox-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(20, 20, 24, 0.7); color: #fff; border: 1px solid var(--line); font-size: 34px; padding: 18px 14px; z-index: 10001; border-radius: 12px; transition: background 0.2s; }
+        .lightbox-nav:hover { background: var(--accent); color: #0a0a0a; }
         .nav-left { left: 20px; }
         .nav-right { right: 20px; }
-        .lightbox-tips {
-            position: absolute;
-            bottom: 20px;
-            color: rgba(255,255,255,0.6);
-            font-size: 0.9em;
-            text-align: center;
-            z-index: 10000;
-            background: rgba(0,0,0,0.5);
-            padding: 5px 15px;
-            border-radius: 5px;
+        .lightbox-tips { position: absolute; bottom: 18px; color: rgba(255, 255, 255, 0.6); font-size: 0.85rem; text-align: center; z-index: 10001; background: rgba(0, 0, 0, 0.6); padding: 5px 16px; border-radius: 999px; }
+
+        @media (max-width: 760px) {
+            .topbar-inner { flex-wrap: wrap; padding: 10px 12px; gap: 10px; }
+            .search-form { order: 3; flex-basis: 100%; max-width: none; }
+            .nav-icons { margin-inline-start: auto; }
+            .icon-btn .label { display: none; }
+            .container { padding: 12px; }
+            .toolbar { gap: 8px 12px; }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="page-header">
-            <h1><a href="/" style="text-decoration: none; color: #4CAF50;">متصفح الصور</a></h1>
-            
-            <div class="search-container">
-                <form action="{{ url_for('search') }}" method="get">
-                    <input type="search" name="q" placeholder="ابحث في بيانات البرومبت..." value="{{ query or '' }}" required>
-                    <button type="submit">بحث</button>
-                </form>
-            </div>
+    <header class="topbar" id="topbar">
+        <div class="topbar-inner">
+            <a class="brand" href="/"><span class="brand-dot"></span>متصفح الصور</a>
 
-            <div class="nav-buttons">
-                <a href="/models">🎨 التصنيف حسب الموديل</a>
-                <a href="/favorites">⭐ الصور المميزة</a>
-            </div>
+            <form class="search-form" id="global-search-form" action="{{ url_for('search') }}" method="get">
+                <span class="search-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                </span>
+                <input type="search" id="global-search" name="q" value="{{ query or '' }}" placeholder="ابحث في البرومبت أو الموديل... (اضغط F للتركيز الفوري)" autocomplete="off">
+                <select name="source_filter" id="global-source" title="اختر المجلد">
+                    <option value="all" {% if not current_source or current_source == 'all' %}selected{% endif %}>كل المجلدات</option>
+                    <option value="Download" {% if current_source == 'Download' %}selected{% endif %}>Download</option>
+                    <option value="Dib" {% if current_source == 'Dib' %}selected{% endif %}>Dib</option>
+                    <option value="Extra" {% if current_source == 'Extra' %}selected{% endif %}>Extra</option>
+                    <option value="Lab" {% if current_source == 'Lab' %}selected{% endif %}>Lab</option>
+                    <option value="Flow" {% if current_source == 'Flow' %}selected{% endif %}>Flow</option>
+                </select>
+            </form>
+
+            <nav class="nav-icons">
+                <a class="icon-btn" href="/models" title="التصنيف حسب الموديل">🎨<span class="label">الموديلات</span></a>
+                <a class="icon-btn" href="/favorites" title="الصور المميزة">⭐<span class="label">المفضلة</span></a>
+                <button type="button" class="icon-btn" id="notes-toggle" title="الحافظة">📝<span class="label">الحافظة</span></button>
+            </nav>
         </div>
+    </header>
 
-        <div id="notes-section" class="section">
-            <h2>الحافظة</h2>
-            <textarea id="notes-textarea" placeholder="اكتب ملاحظاتك هنا..."></textarea>
-            <button id="save-notes-btn" class="action-button">حفظ الملاحظات</button>
-        </div>
-
-        {% block top_controls %}{% endblock %}
-
-        {% block content %}{% endblock %}
+    <div class="notes-panel" id="notes-panel" hidden>
+        <h3>الحافظة</h3>
+        <textarea id="notes-textarea" placeholder="اكتب ملاحظاتك هنا..."></textarea>
+        <button type="button" id="save-notes-btn" class="btn">حفظ الملاحظات</button>
     </div>
 
-    <!-- نافذة العرض بملء الشاشة (Lightbox) -->
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <div id="prompt-hover-popup"></div>
+
+    <aside class="drawer" id="info-drawer">
+        <div class="drawer-head">
+            <span class="drawer-title" id="info-title"></span>
+            <button type="button" class="icon-btn small" onclick="closeInfo()" title="إغلاق (Esc)">&times;</button>
+        </div>
+        <div class="drawer-scroll">
+            <img class="drawer-thumb" id="info-thumb" src="" alt="">
+            <div id="info-body"></div>
+        </div>
+    </aside>
+
     <div id="lightbox-modal">
-        <span class="lightbox-close" onclick="closeLightbox()">&times;</span>
-        <button class="lightbox-nav nav-left" onclick="changeImage(-1, event)">&#10094;</button>
-        <img id="lightbox-img" src="">
-        <button class="lightbox-nav nav-right" onclick="changeImage(1, event)">&#10095;</button>
-        <div class="lightbox-tips">الأسهم للتبديل | أرقام 1,2 للتبديل | حرف R للتدوير | Esc للخروج</div>
+        <button type="button" class="lb-btn lb-close" onclick="closeLightbox()" title="إغلاق (Esc)">&times;</button>
+        <button type="button" class="lb-btn lb-info" onclick="openInfoForLightbox()" title="بيانات الصورة (I)">i</button>
+        <button type="button" class="lightbox-nav nav-left" onclick="changeImage(-1, event)">&#10094;</button>
+        <img id="lightbox-img" src="" alt="">
+        <button type="button" class="lightbox-nav nav-right" onclick="changeImage(1, event)">&#10095;</button>
+        <div class="lightbox-tips">الأسهم أو 1 / 2 للتنقل | حرف R للتدوير | حرف I للبيانات | Esc للخروج</div>
     </div>
 
     <script>
-        // --- Lightbox Functions ---
         let currentRotation = 0;
-        let imagesList = [];
+        let lightboxCards = [];
         let currentIndex = 0;
+        let infoRequestId = 0;
+        let currentlyOpenInfoPath = null;
 
-        function openLightbox(index) {
-            currentIndex = index;
-            currentRotation = 0;
-            const lightbox = document.getElementById('lightbox-modal');
+        function encodePath(path) {
+            return String(path).split('/').map(encodeURIComponent).join('/');
+        }
+
+        function extractPositivePromptOnly(raw) {
+            if (!raw) return '';
+            let text = String(raw).trim();
+            const markers = ['Negative prompt:', 'Steps:', '\nSteps:'];
+            let cutIndex = text.length;
+            for (const m of markers) {
+                const idx = text.indexOf(m);
+                if (idx !== -1 && idx < cutIndex) cutIndex = idx;
+            }
+            return text.substring(0, cutIndex).trim();
+        }
+
+        function showLightboxImage() {
+            const card = lightboxCards[currentIndex];
             const lightboxImg = document.getElementById('lightbox-img');
-            
-            lightboxImg.src = imagesList[currentIndex].src;
-            lightboxImg.style.transform = `rotate(${currentRotation}deg)`;
-            lightbox.style.display = 'flex';
+            currentRotation = 0;
+            lightboxImg.style.transform = 'rotate(0deg)';
+            lightboxImg.src = '/image/' + encodePath(card.dataset.imagePath);
+        }
+
+        function openLightbox(card) {
+            lightboxCards = Array.from(document.querySelectorAll('.card[data-image-path]'));
+            currentIndex = Math.max(0, lightboxCards.indexOf(card));
+            document.getElementById('lightbox-modal').style.display = 'flex';
+            showLightboxImage();
         }
 
         function closeLightbox() {
@@ -232,64 +328,183 @@
 
         function changeImage(direction, event) {
             if (event) event.stopPropagation();
+            if (!lightboxCards.length) return;
             currentIndex += direction;
-            if (currentIndex < 0) currentIndex = imagesList.length - 1;
-            if (currentIndex >= imagesList.length) currentIndex = 0;
-            
-            currentRotation = 0; 
-            const lightboxImg = document.getElementById('lightbox-img');
-            lightboxImg.src = imagesList[currentIndex].src;
-            lightboxImg.style.transform = `rotate(${currentRotation}deg)`;
+            if (currentIndex < 0) currentIndex = lightboxCards.length - 1;
+            if (currentIndex >= lightboxCards.length) currentIndex = 0;
+            showLightboxImage();
         }
 
         function rotateLightboxImage() {
             currentRotation += 90;
-            const lightboxImg = document.getElementById('lightbox-img');
-            lightboxImg.style.transform = `rotate(${currentRotation}deg)`;
+            document.getElementById('lightbox-img').style.transform = `rotate(${currentRotation}deg)`;
         }
 
-        document.getElementById('lightbox-modal').addEventListener('click', function(e) {
-            if(e.target === this) { closeLightbox(); } // إغلاق عند الضغط خارج الصورة
+        function openInfoForLightbox() {
+            if (!lightboxCards.length) return;
+            toggleInfo(lightboxCards[currentIndex].dataset.imagePath);
+        }
+
+        function closeInfo() {
+            const drawer = document.getElementById('info-drawer');
+            if (drawer) drawer.classList.remove('open');
+            currentlyOpenInfoPath = null;
+            infoRequestId++;
+        }
+
+        function toggleInfo(imagePath) {
+            const drawer = document.getElementById('info-drawer');
+            if (drawer.classList.contains('open') && currentlyOpenInfoPath === imagePath) {
+                closeInfo();
+                return;
+            }
+            openInfo(imagePath);
+        }
+
+        function openInfo(imagePath) {
+            currentlyOpenInfoPath = imagePath;
+            const requestId = ++infoRequestId;
+            const body = document.getElementById('info-body');
+            document.getElementById('info-title').textContent = imagePath.split('/').pop();
+            document.getElementById('info-thumb').src = '/thumb/' + encodePath(imagePath);
+            document.getElementById('info-drawer').classList.add('open');
+            body.innerHTML = '<div class="loading">جاري تحميل البيانات...</div>';
+            fetch('/exif/' + encodePath(imagePath))
+                .then(response => response.ok ? response.json() : Promise.reject('Network response was not ok'))
+                .then(data => { if (requestId === infoRequestId) parseAndDisplayExif(body, data); })
+                .catch(error => {
+                    console.error('Fetch error:', error);
+                    if (requestId === infoRequestId) body.innerHTML = '<div style="color: #ff6b6b;">خطأ في تحميل البيانات</div>';
+                });
+        }
+
+        function showPromptHover(btn, promptText) {
+            const popup = document.getElementById('prompt-hover-popup');
+            const cleanText = extractPositivePromptOnly(promptText) || 'لا يوجد برومبت مسجل لهذه الصورة';
+            popup.textContent = cleanText;
+
+            const rect = btn.getBoundingClientRect();
+            let top = rect.bottom + 8;
+            let right = window.innerWidth - rect.right;
+
+            if (top + 220 > window.innerHeight) {
+                top = Math.max(10, rect.top - 230);
+            }
+            if (right + 380 > window.innerWidth) {
+                right = Math.max(10, window.innerWidth - 390);
+            }
+
+            popup.style.top = top + 'px';
+            popup.style.right = right + 'px';
+            popup.classList.add('visible');
+        }
+
+        function hidePromptHover() {
+            const popup = document.getElementById('prompt-hover-popup');
+            if (popup) popup.classList.remove('visible');
+        }
+
+        function setNotesOpen(open) {
+            document.getElementById('notes-panel').hidden = !open;
+        }
+
+        document.getElementById('lightbox-modal').addEventListener('click', function (e) {
+            if (e.target === this) closeLightbox();
         });
 
-        // --- Keyboard Events ---
+        document.addEventListener('pointerdown', (e) => {
+            const drawer = document.getElementById('info-drawer');
+            if (drawer && drawer.classList.contains('open')) {
+                const clickedInsideDrawer = e.target.closest('#info-drawer');
+                const clickedInfoBtn = e.target.closest('.card-btn.info, .lb-info');
+                if (!clickedInsideDrawer && !clickedInfoBtn) {
+                    closeInfo();
+                }
+            }
+        });
+
         document.addEventListener('keydown', (e) => {
-            const lightbox = document.getElementById('lightbox-modal');
-            if (lightbox && lightbox.style.display === 'flex') {
-                if (e.key === 'Escape') closeLightbox();
+            const tag = (e.target.tagName || '').toLowerCase();
+            const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+            const lightboxOpen = document.getElementById('lightbox-modal').style.display === 'flex';
+            const drawerOpen = document.getElementById('info-drawer').classList.contains('open');
+            const notesOpen = !document.getElementById('notes-panel').hidden;
+
+            if (drawerOpen && !typing) {
+                closeInfo();
+                if (e.key === 'Escape') return;
+            }
+
+            if (e.key === 'Escape') {
+                if (lightboxOpen) closeLightbox();
+                else if (notesOpen) setNotesOpen(false);
+                else if (typing) e.target.blur();
+                return;
+            }
+
+            if (typing) return;
+
+            if (e.key.toLowerCase() === 'f') {
+                const searchBox = document.getElementById('global-search');
+                if (searchBox) {
+                    e.preventDefault();
+                    searchBox.focus();
+                    searchBox.select();
+                }
+                return;
+            }
+
+            if (lightboxOpen) {
                 if (e.key === 'ArrowRight' || e.key === '2') changeImage(1);
                 if (e.key === 'ArrowLeft' || e.key === '1') changeImage(-1);
                 if (e.key.toLowerCase() === 'r') rotateLightboxImage();
+                if (e.key.toLowerCase() === 'i') openInfoForLightbox();
             }
         });
 
-        document.addEventListener('DOMContentLoaded', function() {
-            // تفعيل زر الصورة للعرض بملء الشاشة
-            imagesList = Array.from(document.querySelectorAll('.gallery-img'));
-            imagesList.forEach((img, index) => {
-                img.addEventListener('click', () => openLightbox(index));
+        document.addEventListener('DOMContentLoaded', function () {
+            const topbar = document.getElementById('topbar');
+            const syncHeaderHeight = () => document.documentElement.style.setProperty('--header-h', topbar.offsetHeight + 'px');
+            syncHeaderHeight();
+            window.addEventListener('resize', syncHeaderHeight);
+
+            document.getElementById('notes-toggle').addEventListener('click', () => {
+                setNotesOpen(document.getElementById('notes-panel').hidden);
             });
 
-            // Notes Logic
             const notesTextarea = document.getElementById('notes-textarea');
             const saveNotesBtn = document.getElementById('save-notes-btn');
-            if (notesTextarea) {
-                fetch('/notes').then(response => response.text()).then(text => { notesTextarea.value = text; });
-                saveNotesBtn.addEventListener('click', () => {
-                    const originalText = saveNotesBtn.textContent;
-                    saveNotesBtn.textContent = '...جاري الحفظ';
-                    fetch('/notes', { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: notesTextarea.value })
+            fetch('/notes').then(response => response.text()).then(text => { notesTextarea.value = text; });
+            saveNotesBtn.addEventListener('click', () => {
+                const originalText = saveNotesBtn.textContent;
+                saveNotesBtn.textContent = '...جاري الحفظ';
+                fetch('/notes', { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: notesTextarea.value })
                     .then(response => response.json())
                     .then(data => {
-                        if(data.status === 'success') { saveNotesBtn.textContent = 'تم الحفظ!'; } else { saveNotesBtn.textContent = 'خطأ!'; }
+                        if (data.status === 'success') { saveNotesBtn.textContent = 'تم الحفظ!'; } else { saveNotesBtn.textContent = 'خطأ!'; }
                         setTimeout(() => { saveNotesBtn.textContent = originalText; }, 2000);
                     });
-                });
-            }
+            });
         });
 
+        function fallbackCopy(text) {
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.select();
+            try { document.execCommand('copy'); } catch (err) { console.error('Failed to copy: ', err); }
+            document.body.removeChild(area);
+        }
+
         function copyToClipboard(text) {
-            navigator.clipboard.writeText(text).catch(err => console.error('Failed to copy text: ', err));
+            if (navigator.clipboard && window.isSecureContext) {
+                return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+            } else {
+                fallbackCopy(text);
+                return Promise.resolve();
+            }
         }
 
         function copyExifSection(button) {
@@ -321,18 +536,13 @@
 
             if (node.inputs && node.inputs.text) {
                 const textInput = node.inputs.text;
-                if (typeof textInput === 'string') {
-                    return cleanComfyText(textInput);
-                } else if (Array.isArray(textInput)) {
-                    return extractTextFromNode(String(textInput[0]), nodesMap, visited);
-                }
+                if (typeof textInput === 'string') return cleanComfyText(textInput);
+                else if (Array.isArray(textInput)) return extractTextFromNode(String(textInput[0]), nodesMap, visited);
             }
 
             if (node.widgets_values && Array.isArray(node.widgets_values)) {
                 const val = node.widgets_values[0];
-                if (typeof val === 'string' && val.trim().length > 0) {
-                    return cleanComfyText(val);
-                }
+                if (typeof val === 'string' && val.trim().length > 0) return cleanComfyText(val);
             }
             return "";
         }
@@ -340,52 +550,30 @@
         function parseAndDisplayComfyUI(exifDiv, rawData) {
             try {
                 let jsonString = "";
-                if (rawData.Make && rawData.Make.startsWith('Prompt:')) {
-                    jsonString = rawData.Make.substring(7);
-                } else if (rawData.ImageDescription && rawData.ImageDescription.startsWith('Workflow:')) {
+                if (rawData.Make && rawData.Make.startsWith('Prompt:')) jsonString = rawData.Make.substring(7);
+                else if (rawData.ImageDescription && rawData.ImageDescription.startsWith('Workflow:')) {
                     const workflowJson = JSON.parse(rawData.ImageDescription.substring(9));
                     const promptJson = {};
-                    if(workflowJson.nodes) {
-                        for(const node of workflowJson.nodes) {
-                            promptJson[node.id] = node;
-                        }
-                    }
+                    if (workflowJson.nodes) { for (const node of workflowJson.nodes) promptJson[node.id] = node; }
                     jsonString = JSON.stringify(promptJson);
-                } else if (rawData.UserComment) {
-                     jsonString = rawData.UserComment;
-                }
-                
+                } else if (rawData.UserComment) jsonString = rawData.UserComment;
+
                 if (!jsonString) throw new Error("No ComfyUI data found.");
 
                 jsonString = jsonString.replace(/\bNaN\b/g, "null");
-                
                 let data;
-                try {
-                    data = JSON.parse(jsonString);
-                } catch(e) {
-                     throw new Error("Invalid JSON after cleaning.");
-                }
-                
-                let nodesMap = {};
-                if (data.nodes && Array.isArray(data.nodes)) {
-                     data.nodes.forEach(n => nodesMap[String(n.id)] = n);
-                } else {
-                     for (const key in data) {
-                         nodesMap[String(key)] = data[key];
-                     }
-                }
+                try { data = JSON.parse(jsonString); } catch (e) { throw new Error("Invalid JSON after cleaning."); }
 
-                let positivePrompt = '';
-                let negativePrompt = '';
+                let nodesMap = {};
+                if (data.nodes && Array.isArray(data.nodes)) data.nodes.forEach(n => nodesMap[String(n.id)] = n);
+                else { for (const key in data) nodesMap[String(key)] = data[key]; }
+
+                let positivePrompt = '', negativePrompt = '';
                 const settings = {};
-                let ksamplerFound = false;
 
                 for (const [id, node] of Object.entries(nodesMap)) {
                     const classType = String(node.class_type || node.type || "").toLowerCase();
-                    
                     if (classType.includes("ksampler")) {
-                        ksamplerFound = true;
-                        
                         if (node.inputs) {
                             if (node.inputs.seed !== undefined) settings['Seed'] = node.inputs.seed;
                             if (node.inputs.steps !== undefined) settings['Steps'] = node.inputs.steps;
@@ -393,14 +581,14 @@
                             if (node.inputs.sampler_name !== undefined) settings['Sampler'] = node.inputs.sampler_name;
                             if (node.inputs.scheduler !== undefined) settings['Scheduler'] = node.inputs.scheduler;
                             if (node.inputs.denoise !== undefined) settings['Denoise'] = node.inputs.denoise;
-                            
+
                             if (node.inputs.positive && Array.isArray(node.inputs.positive)) {
                                 const posNodeId = String(node.inputs.positive[0]);
                                 let extracted = extractTextFromNode(posNodeId, nodesMap);
                                 if (!extracted && nodesMap[posNodeId] && nodesMap[posNodeId].inputs && nodesMap[posNodeId].inputs.text) {
-                                     const t = nodesMap[posNodeId].inputs.text;
-                                     if (Array.isArray(t)) extracted = extractTextFromNode(String(t[0]), nodesMap);
-                                     else if (typeof t === 'string') extracted = cleanComfyText(t);
+                                    const t = nodesMap[posNodeId].inputs.text;
+                                    if (Array.isArray(t)) extracted = extractTextFromNode(String(t[0]), nodesMap);
+                                    else if (typeof t === 'string') extracted = cleanComfyText(t);
                                 }
                                 positivePrompt = extracted;
                             }
@@ -409,43 +597,36 @@
                                 const negNodeId = String(node.inputs.negative[0]);
                                 let extracted = extractTextFromNode(negNodeId, nodesMap);
                                 if (!extracted && nodesMap[negNodeId] && nodesMap[negNodeId].inputs && nodesMap[negNodeId].inputs.text) {
-                                     const t = nodesMap[negNodeId].inputs.text;
-                                     if (Array.isArray(t)) extracted = extractTextFromNode(String(t[0]), nodesMap);
-                                     else if (typeof t === 'string') extracted = cleanComfyText(t);
+                                    const t = nodesMap[negNodeId].inputs.text;
+                                    if (Array.isArray(t)) extracted = extractTextFromNode(String(t[0]), nodesMap);
+                                    else if (typeof t === 'string') extracted = cleanComfyText(t);
                                 }
                                 negativePrompt = extracted;
                             }
                         }
-                        break; 
+                        break;
                     }
                 }
 
                 if (!positivePrompt && !negativePrompt) {
-                     const negativeKeywords = ['lowres', 'worst quality', 'bad quality', 'bad anatomy', 'nsfw', 'watermark'];
-                     for (const [id, node] of Object.entries(nodesMap)) {
+                    const negativeKeywords = ['lowres', 'worst quality', 'bad quality', 'bad anatomy', 'nsfw', 'watermark'];
+                    for (const [id, node] of Object.entries(nodesMap)) {
                         const classType = String(node.class_type || node.type || "").toLowerCase();
                         if (classType.includes("text") && !classType.includes("load")) {
                             const text = extractTextFromNode(id, nodesMap);
                             if (text && text.length > 5 && !text.includes("[filename]")) {
-                                if (negativeKeywords.some(kw => text.toLowerCase().includes(kw))) {
-                                    negativePrompt += text + " ";
-                                } else {
-                                    positivePrompt += text + " ";
-                                }
+                                if (negativeKeywords.some(kw => text.toLowerCase().includes(kw))) negativePrompt += text + " ";
+                                else positivePrompt += text + " ";
                             }
                         }
-                     }
+                    }
                 }
 
                 for (const [id, node] of Object.entries(nodesMap)) {
                     const classType = String(node.class_type || node.type || "").toLowerCase();
                     if (node.inputs) {
-                        if (classType.includes("loader") && node.inputs.ckpt_name) {
-                            settings['Model'] = node.inputs.ckpt_name;
-                        }
-                        if (classType.includes("latent") && node.inputs.width && node.inputs.height) {
-                            settings['Size'] = `${node.inputs.width}x${node.inputs.height}`;
-                        }
+                        if (classType.includes("loader") && node.inputs.ckpt_name) settings['Model'] = node.inputs.ckpt_name;
+                        if (classType.includes("latent") && node.inputs.width && node.inputs.height) settings['Size'] = `${node.inputs.width}x${node.inputs.height}`;
                     }
                 }
 
@@ -453,23 +634,17 @@
                 positivePrompt = positivePrompt.trim();
                 negativePrompt = negativePrompt.trim();
 
-                if (positivePrompt) {
-                    html += `<div class="exif-section"><div class="exif-title"><span>البرومبت (Prompt)</span><button class="copy-button" data-copy-text="${positivePrompt.replace(/"/g, '&quot;')}" onclick="copyExifSection(this)">نسخ</button></div><div class="exif-content">${positivePrompt}</div></div>`;
-                }
-                if (negativePrompt) {
-                     html += `<div class="exif-section"><div class="exif-title"><span>البرومبت السلبي (Negative Prompt)</span><button class="copy-button" data-copy-text="${negativePrompt.replace(/"/g, '&quot;')}" onclick="copyExifSection(this)">نسخ</button></div><div class="exif-content">${negativePrompt}</div></div>`;
-                }
-                
+                if (positivePrompt) html += `<div class="exif-section"><div class="exif-title"><span>البرومبت (Prompt)</span><button class="copy-button" data-copy-text="${positivePrompt.replace(/"/g, '&quot;')}" onclick="copyExifSection(this)">نسخ</button></div><div class="exif-content">${positivePrompt}</div></div>`;
+                if (negativePrompt) html += `<div class="exif-section"><div class="exif-title"><span>البرومبت السلبي (Negative Prompt)</span><button class="copy-button" data-copy-text="${negativePrompt.replace(/"/g, '&quot;')}" onclick="copyExifSection(this)">نسخ</button></div><div class="exif-content">${negativePrompt}</div></div>`;
                 if (Object.keys(settings).length > 0) {
-                    let settingsHtml = '';
-                    let settingsTextToCopy = '';
+                    let settingsHtml = '', settingsTextToCopy = '';
                     for (const [key, value] of Object.entries(settings)) {
                         settingsHtml += `<p><strong>${key}:</strong> ${value}</p>`;
                         settingsTextToCopy += `${key}: ${value}, `;
                     }
                     html += `<div class="exif-section"><div class="exif-title"><span>الإعدادات (Settings)</span><button class="copy-button" data-copy-text="${settingsTextToCopy.slice(0, -2).replace(/"/g, '&quot;')}" onclick="copyExifSection(this)">نسخ</button></div><div class="exif-content exif-settings">${settingsHtml}</div></div>`;
                 }
-                
+
                 exifDiv.innerHTML = html || '<div style="color: #ff6b6b;">لم يتم العثور على بيانات برومبت واضحة.</div>';
 
             } catch (error) {
@@ -477,50 +652,72 @@
                 exifDiv.innerHTML = '<div style="color: #ff6b6b;">خطأ في تحليل بيانات ComfyUI.</div><pre style="text-align: left;">' + JSON.stringify(rawData, null, 2) + '</pre>';
             }
         }
-        
+
+        function escapeHtml(value) {
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function parseAndDisplayFlow(exifDiv, data) {
+            let html = '';
+            if (data.FlowCreatedAt) {
+                html += `<div class="exif-section"><div class="exif-title"><span>تاريخ الإنشاء</span><button class="copy-button" data-copy-text="${escapeHtml(data.FlowCreatedAt)}" onclick="copyExifSection(this)">نسخ</button></div><div class="exif-content">${escapeHtml(data.FlowCreatedAt)}</div></div>`;
+            }
+            if (data.FlowPrompt) {
+                html += `<div class="exif-section"><div class="exif-title"><span>البرومبت (Prompt)</span><button class="copy-button" data-copy-text="${escapeHtml(data.FlowPrompt)}" onclick="copyExifSection(this)">نسخ</button></div><div class="exif-content">${escapeHtml(data.FlowPrompt)}</div></div>`;
+            }
+            exifDiv.innerHTML = html || '<div style="color: #ff6b6b;">لم يتم العثور على ملف بيانات لهذه الصورة.</div>';
+        }
+
         function parseAndDisplayExif(exifDiv, data) {
-            const isComfy = (data.Make && data.Make.startsWith('Prompt:')) || (data.ImageDescription && data.ImageDescription.startsWith('Workflow:'));
-            
-            if (isComfy) {
-                parseAndDisplayComfyUI(exifDiv, data);
+            if (data && data.MetadataUnavailable) {
+                const detail = data.MetadataError ? `<div class="exif-content">${escapeHtml(data.MetadataError)}</div>` : '';
+                exifDiv.innerHTML = `<div style="color: #ff6b6b;">لم يتم العثور على بيانات ميتاداتا قابلة للقراءة لهذه الصورة.</div>${detail}`;
                 return;
             }
+            if (!data || typeof data !== 'object' || Object.keys(data).length === 0) {
+                exifDiv.innerHTML = '<div style="color: #ff6b6b;">لم تُرجع أداة قراءة البيانات أي معلومات لهذه الصورة.</div>';
+                return;
+            }
+            if (data.FlowPrompt !== undefined || data.FlowCreatedAt !== undefined) { parseAndDisplayFlow(exifDiv, data); return; }
+
+            const isComfy = (data.Make && data.Make.startsWith('Prompt:')) || (data.ImageDescription && data.ImageDescription.startsWith('Workflow:'));
+            if (isComfy) { parseAndDisplayComfyUI(exifDiv, data); return; }
 
             const isA1111 = data.UserComment || data.Parameters;
             if (isA1111) {
                 const generationParams = data.UserComment || data.Parameters;
                 try {
-                    let html = '';
-                    let remainingText = generationParams;
-                    const negPromptMarker = 'Negative prompt:';
-                    const stepsMarker = 'Steps:';
+                    let html = '', remainingText = generationParams;
+                    const negPromptMarker = 'Negative prompt:', stepsMarker = 'Steps:';
                     let positivePrompt = '', negativePrompt = '', settingsText = '';
-                    const negPromptIndex = remainingText.indexOf(negPromptMarker);
-                    const stepsIndex = remainingText.indexOf(stepsMarker);
+                    const negPromptIndex = remainingText.indexOf(negPromptMarker), stepsIndex = remainingText.indexOf(stepsMarker);
                     let endOfPositivePrompt = -1;
-                    if (negPromptIndex !== -1 && stepsIndex !== -1) { endOfPositivePrompt = Math.min(negPromptIndex, stepsIndex); } 
-                    else if (negPromptIndex !== -1) { endOfPositivePrompt = negPromptIndex; } 
-                    else if (stepsIndex !== -1) { endOfPositivePrompt = stepsIndex; }
-                    if (endOfPositivePrompt !== -1) { 
+                    if (negPromptIndex !== -1 && stepsIndex !== -1) endOfPositivePrompt = Math.min(negPromptIndex, stepsIndex);
+                    else if (negPromptIndex !== -1) endOfPositivePrompt = negPromptIndex;
+                    else if (stepsIndex !== -1) endOfPositivePrompt = stepsIndex;
+
+                    if (endOfPositivePrompt !== -1) {
                         positivePrompt = remainingText.substring(0, endOfPositivePrompt).trim();
                         remainingText = remainingText.substring(endOfPositivePrompt).trim();
-                    } else { 
-                        positivePrompt = remainingText.trim(); 
-                        remainingText = ''; 
-                    }
+                    } else { positivePrompt = remainingText.trim(); remainingText = ''; }
+
                     html += `<div class="exif-section"><div class="exif-title"><span>البرومبت (Prompt)</span><button class="copy-button" data-copy-text="${positivePrompt.replace(/"/g, '&quot;')}" onclick="copyExifSection(this)">نسخ</button></div><div class="exif-content">${positivePrompt}</div></div>`;
+
                     if (remainingText.startsWith(negPromptMarker)) {
                         remainingText = remainingText.substring(negPromptMarker.length).trim();
                         const endOfNegativePrompt = remainingText.indexOf(stepsMarker);
-                        if (endOfNegativePrompt !== -1) { 
+                        if (endOfNegativePrompt !== -1) {
                             negativePrompt = remainingText.substring(0, endOfNegativePrompt).trim();
                             remainingText = remainingText.substring(endOfNegativePrompt).trim();
-                        } else { 
-                            negativePrompt = remainingText.trim(); 
-                            remainingText = ''; 
-                        }
+                        } else { negativePrompt = remainingText.trim(); remainingText = ''; }
                         html += `<div class="exif-section"><div class="exif-title"><span>البرومبت السلبي (Negative Prompt)</span><button class="copy-button" data-copy-text="${negativePrompt.replace(/"/g, '&quot;')}" onclick="copyExifSection(this)">نسخ</button></div><div class="exif-content">${negativePrompt}</div></div>`;
                     }
+
                     if (remainingText.trim()) {
                         settingsText = remainingText.trim();
                         const paramsArray = settingsText.split(', ');
@@ -528,9 +725,8 @@
                         paramsArray.forEach(param => {
                             const paramParts = param.split(':');
                             if (paramParts.length >= 2) {
-                                const key = paramParts[0].trim();
-                                const value = paramParts.slice(1).join(':').trim();
-                                if (key && value) { settingsHtml += `<p><strong>${key}:</strong> ${value}</p>`; }
+                                const key = paramParts[0].trim(), value = paramParts.slice(1).join(':').trim();
+                                if (key && value) settingsHtml += `<p><strong>${key}:</strong> ${value}</p>`;
                             }
                         });
                         html += `<div class="exif-section"><div class="exif-title"><span>الإعدادات (Settings)</span><button class="copy-button" data-copy-text="${settingsText.replace(/"/g, '&quot;')}" onclick="copyExifSection(this)">نسخ</button></div><div class="exif-content exif-settings">${settingsHtml}</div></div>`;
@@ -542,53 +738,8 @@
                 }
                 return;
             }
-            
             const formattedData = JSON.stringify(data, null, 2);
             exifDiv.innerHTML = `<pre style="text-align: left; font-family: 'Courier New', monospace; font-size: 12px;">${formattedData}</pre>`;
-        }
-        
-        // --- دالة إظهار/إخفاء البيانات (المحدثة لتستقبل الزر المخصص) ---
-        function toggleExifData(btn, event) {
-            if(event) event.stopPropagation(); // منع انتقال الضغطة للصورة
-            const imageCard = btn.closest('.image-card');
-            const exifDiv = imageCard.querySelector('.exif-data');
-            const imagePath = imageCard.dataset.imagePath;
-            if (exifDiv.style.display === 'none' || exifDiv.style.display === '') {
-                exifDiv.style.display = 'block';
-                exifDiv.innerHTML = '<div class="loading">جاري تحميل بيانات EXIF...</div>';
-                fetch(`/exif/${imagePath}`)
-                    .then(response => response.ok ? response.json() : Promise.reject('Network response was not ok'))
-                    .then(data => parseAndDisplayExif(exifDiv, data))
-                    .catch(error => {
-                        console.error('Fetch error:', error);
-                        exifDiv.innerHTML = '<div style="color: #ff6b6b;">خطأ في تحميل بيانات EXIF</div>';
-                    });
-            } else {
-                exifDiv.style.display = 'none';
-            }
-        }
-
-        function toggleFavorite(starIcon, event) {
-            event.stopPropagation();
-            const imageCard = starIcon.closest('.image-card');
-            const imageData = { 
-                relative_path: imageCard.dataset.imagePath, 
-                name: imageCard.dataset.imageName, 
-                model_name: imageCard.dataset.modelName,
-                prompt_data: imageCard.dataset.promptData,
-                source_group: imageCard.dataset.sourceGroup
-            };
-            fetch('/toggle_favorite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(imageData) })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status === 'favorited') {
-                    starIcon.classList.add('favorited');
-                } else if (data.status === 'unfavorited') {
-                    starIcon.classList.remove('favorited');
-                    if(document.body.classList.contains('favorites-page')) { imageCard.style.display = 'none'; }
-                }
-            })
-            .catch(error => console.error('Error toggling favorite:', error));
         }
     </script>
 </body>

@@ -1,6 +1,3 @@
-
-# START: ENTIRE FILE "tracker.py"
-
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
@@ -17,6 +14,12 @@ import time
 from queue import Queue
 import sys
 
+try:
+    import curl_cffi
+    HAS_CURL_CFFI = True
+except ImportError:
+    HAS_CURL_CFFI = False
+
 class TikTokTracker:
     def __init__(self):
         self.users_file = "users.txt"
@@ -25,6 +28,7 @@ class TikTokTracker:
         self.html_file = "index.html"
         self.temp_data_file = "tiktok_data_temp.json"
         self.url_cache_file = "url_cache.json"
+        self.cookies_file = "cookies.txt"
         
         Path(self.thumbnails_dir).mkdir(exist_ok=True)
         
@@ -35,7 +39,6 @@ class TikTokTracker:
         self.data = self.load_data()
         self.url_cache = self.load_url_cache()
         
-        # تشغيل المزامنة فوراً عند البدء
         self.sync_cache_with_db()
         
         self.processed_videos_count = 0
@@ -45,6 +48,9 @@ class TikTokTracker:
         self.timeout_lock = threading.Lock()
         self.TIMEOUT_THRESHOLD = 10
         self.COOLDOWN_PERIOD = 60
+
+        if os.path.exists(self.cookies_file):
+            self.safe_print("    🍪 cookies.txt found and will be used for requests.")
     
     def safe_print(self, message: str):
         with self.print_lock:
@@ -81,10 +87,6 @@ class TikTokTracker:
         return {}
 
     def sync_cache_with_db(self):
-        """
-        تقوم هذه الدالة بنقل الروابط الموجودة في قاعدة البيانات (tiktok_data.json)
-        إلى الكاش (url_cache.json) لتجنب إعادة تحميلها مرة أخرى.
-        """
         self.safe_print("    🔄 Syncing database with cache...")
         updates_count = 0
         
@@ -140,29 +142,44 @@ class TikTokTracker:
     def extract_video_id(self, url: str) -> str:
         match = re.search(r'/video/(\d+)', url)
         return match.group(1) if match else url.split('/')[-1]
+
+    def _get_base_ytdlp_args(self) -> List[str]:
+        args = []
+        if os.path.exists(self.cookies_file):
+            args.extend(["--cookies", self.cookies_file])
+        if HAS_CURL_CFFI:
+            args.extend(["--impersonate", "chrome"])
+        args.extend([
+            "--user-agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+            "--referer",
+            "https://www.tiktok.com/"
+        ])
+        return args
     
     def download_thumbnail_single(self, video_url: str, username: str, video_num: int = 0) -> Tuple[str, str]:
         MAX_RETRIES = 2
-        BACKOFF_FACTOR = 2
         video_id = self.extract_video_id(video_url)
         base_filename = f"{username}_{video_id}"
         
         self.safe_print(f"      📷 Downloading thumbnail for video {video_num}: {video_id}")
+        base_args = self._get_base_ytdlp_args()
         
         for attempt in range(MAX_RETRIES):
             try:
                 output_template = os.path.join(self.thumbnails_dir, base_filename)
                 cmd = [
-                    "yt-dlp", 
+                    "yt-dlp",
+                    *base_args,
                     "--write-thumbnail", 
                     "--skip-download", 
                     "--convert-thumbnails", "jpg", 
                     "-o", output_template, 
                     "--quiet", 
-                    "--socket-timeout", "10", 
+                    "--socket-timeout", "15", 
                     video_url
                 ]
-                subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', check=True, timeout=20)
+                subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', check=True, timeout=25)
                 
                 with self.timeout_lock:
                     self.consecutive_timeouts = 0
@@ -248,7 +265,7 @@ class TikTokTracker:
             existing_ids_in_db = set(user_data.get("videos", {}).keys())
         
         self.safe_print(f"📊 Current videos in database: {len(existing_ids_in_db)}")
-        self.safe_print(f"📥 Starting smart fetch for @{username} (Timeout set to 15s)...")
+        self.safe_print(f"📥 Starting smart fetch for @{username} (Timeout set to 30s)...")
         
         fetch_start_time = time.time()
         
@@ -259,11 +276,13 @@ class TikTokTracker:
         fetch_successful = True
         
         url = f"https://www.tiktok.com/@{username}"
+        base_args = self._get_base_ytdlp_args()
         cmd = [
-            "yt-dlp", 
+            "yt-dlp",
+            *base_args,
             "--simulate", 
             "--print", "%(webpage_url)s", 
-            "--socket-timeout", "15", 
+            "--socket-timeout", "20", 
             "--retries", "3", 
             url
         ]
@@ -294,22 +313,19 @@ class TikTokTracker:
 
             if count > 0: print() 
 
-            process.wait(timeout=15)
+            process.wait(timeout=30)
             if process.returncode != 0 and process.returncode != -15:
                 self.safe_print(f"    ⚠️ Warning: yt-dlp finished with non-zero code.")
                 
-                # START: MODIFIED SECTION - إنقاذ البيانات حتى في حالة وجود خطأ
                 if len(newly_fetched_urls) > 0:
                     self.safe_print(f"    ℹ️ However, we found {len(newly_fetched_urls)} valid URLs. Saving them despite errors.")
                     fetch_successful = True
                 else:
                     fetch_successful = False
-                # END: MODIFIED SECTION
         
         except subprocess.TimeoutExpired:
             self.safe_print(f"\n    ❌ FETCH TIMED OUT for @{username}! Checking results...")
             if process: process.kill()
-            # إنقاذ البيانات في حالة انتهاء الوقت أيضاً
             if len(newly_fetched_urls) > 0:
                 self.safe_print(f"    ℹ️ Saving {len(newly_fetched_urls)} valid URLs fetched before timeout.")
                 fetch_successful = True
@@ -335,7 +351,6 @@ class TikTokTracker:
             final_urls = cached_urls
             self.safe_print(f"    ⚠️ Fetch failed or timed out. Using {len(final_urls)} cached URLs only.")
 
-        # --- معالجة الفيديوهات ---
         new_links_to_process = []
         for i, link in enumerate(final_urls):
             video_id = self.extract_video_id(link)
@@ -396,5 +411,3 @@ class TikTokTracker:
                     self.safe_print(f"\n✅ [{completed_count}/{total_users}] Completed thread for @{username}")
                 except Exception as e:
                     self.safe_print(f"\n❌ [{completed_count}/{total_users}] Error in thread for @{username}: {e}")
-
-# END: ENTIRE FILE "tracker.py"

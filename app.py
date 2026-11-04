@@ -1883,7 +1883,7 @@ def manage_tournaments():
                            
 @app.route('/manage_tournaments_actions', methods=['POST'])
 def manage_tournaments_actions():
-    """Handles actions like deleting, pasting, and swapping competitions."""
+    """Handles actions like deleting, pasting, swapping, and moving competitions."""
     selected_file = request.form.get('selected_file')
     action = request.form.get('action')
     print(f"Received action: {action} for file: {selected_file}") # DEBUG
@@ -1924,7 +1924,6 @@ def manage_tournaments_actions():
              message = "No JSON data provided to paste."
              print("Paste action received but pasted_json_string is empty.") # DEBUG
 
-
     elif action == 'swap':
          comp1_index_str = request.form.get('swap_comp1_index')
          comp1_comp_index_str = request.form.get('swap_comp1_competitor_index')
@@ -1958,6 +1957,32 @@ def manage_tournaments_actions():
               message = "Missing swap parameters."
               print("Swap action received but missing parameters.") # DEBUG
 
+    # --- START: NEW SECTION FOR MOVE ---
+    elif action == 'move':
+         src_comp_index_str = request.form.get('source_comp_index')
+         src_comp_vid_str = request.form.get('source_competitor_index')
+         tgt_comp_index_str = request.form.get('target_comp_index')
+
+         if all([src_comp_index_str, src_comp_vid_str, tgt_comp_index_str]):
+              try:
+                   src_comp_index = int(src_comp_index_str)
+                   src_comp_vid_index = int(src_comp_vid_str)
+                   tgt_comp_index = int(tgt_comp_index_str)
+
+                   success, message = tournaments_manager.move_competitor(
+                       selected_file, src_comp_index, src_comp_vid_index, tgt_comp_index
+                   )
+              except ValueError:
+                   message = "Invalid index format for move."
+                   print("ValueError parsing move indices.") # DEBUG
+              except Exception as e:
+                   message = f"An error occurred during move: {e}"
+                   print(f"Error during move action: {e}") # DEBUG
+         else:
+              message = "Missing move parameters."
+              print("Move action received but missing parameters.") # DEBUG
+    # --- END: NEW SECTION FOR MOVE ---
+
     # Handle flash messages based on success/failure
     if success:
         flash(message, "success")
@@ -1965,8 +1990,7 @@ def manage_tournaments_actions():
         flash(message, "danger")
 
     # Redirect back to the manage tournaments page, keeping the selected file open
-    return redirect(url_for('manage_tournaments', file=selected_file))                           
-
+    return redirect(url_for('manage_tournaments', file=selected_file))
 # START: MODIFIED SECTION (Add to app.py)
 from utilities.rank_tracker import get_rank_changes, save_rank_snapshot
 
@@ -2970,7 +2994,7 @@ def archive_tools_count():
     result = count_videos_preview(selected_ids, archive, top_levels)
     return jsonify(result)
 if __name__ == "__main__":
-    main()
+    # تم إزالة استدعاء دالة main() الوهمية التي كانت تسبب توقف البرنامج
     print("Registered routes:")
     for rule in app.url_map.iter_rules():
         # Ignore static route for cleaner output

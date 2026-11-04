@@ -5,7 +5,7 @@ import shutil
 import time
 import re
 from pathlib import Path
-
+from datetime import datetime
 # --- إعدادات المسارات ---
 BASE_DIR = Path("C:/Users/Stark").resolve()
 
@@ -14,7 +14,9 @@ DOWNLOAD_FOLDER = BASE_DIR / "Downloads"
 DIB_FOLDER = Path(r"C:\Users\Stark\Download\myhome\video_rating_app\NS\TikTok\ELO TIK\Dib")
 LAB_FOLDER = Path(r"C:\Users\Stark\Download\myhome\video_rating_app\NS\TikTok\ELO TIK\lab")
 EXTRA_SCAN_FOLDER = BASE_DIR / "Desktop/Extra_Scan"
-
+FLOW_FOLDER = Path(r"C:\Users\Stark\Download\myhome\video_rating_app\NS\TikTok\ELO TIK\Flow")
+FLOW_MEDIA_FOLDER = FLOW_FOLDER / "media"
+FLOW_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp'}
 # ملفات الكاش
 SCRIPT_DIR = Path(__file__).parent
 MAIN_CACHE_FILE = SCRIPT_DIR / "image_cache.json"
@@ -325,6 +327,56 @@ def process_image_list(image_data_list, source_group_name="Main"):
     images_to_process.reverse() 
     return images_to_process
 
+def format_mod_time(timestamp):
+    moment = datetime.fromtimestamp(timestamp).astimezone()
+    offset = moment.strftime('%z')
+    return moment.strftime('%Y:%m:%d %H:%M:%S') + offset[:3] + ':' + offset[3:]
+
+
+def read_flow_sidecar(image_path):
+    sidecar_path = image_path.with_name(image_path.stem + "_metadata.json")
+    if not sidecar_path.is_file():
+        return {}
+    try:
+        with open(sidecar_path, 'r', encoding='utf-8-sig') as f:
+            data = json.load(f)
+        entries = data.get('mediaEntries') or []
+        entry = entries[0] if entries else {}
+        inputs = entry.get('generationInputs') or {}
+        return {
+            'prompt': str(inputs.get('prompt') or '').strip(),
+            'created_at': str(entry.get('createdAt') or '').strip(),
+            'model_name': str(entry.get('modelName') or '').strip()
+        }
+    except (OSError, ValueError, AttributeError, IndexError, TypeError):
+        return {}
+
+
+def scan_flow_folder():
+    if not FLOW_MEDIA_FOLDER.is_dir():
+        return []
+    print("📁 فحص مجلد Flow...")
+    flow_images = []
+    for file_path in FLOW_MEDIA_FOLDER.iterdir():
+        if not file_path.is_file() or file_path.suffix.lower() not in FLOW_EXTENSIONS:
+            continue
+        try:
+            relative_path = file_path.resolve().relative_to(BASE_DIR)
+        except ValueError:
+            continue
+        sidecar = read_flow_sidecar(file_path)
+        flow_images.append({
+            'name': file_path.name,
+            'relative_path': str(relative_path).replace('\\', '/'),
+            'mod_time': format_mod_time(file_path.stat().st_mtime),
+            'model_name': sidecar.get('model_name') or "غير معروف",
+            'prompt_data': sidecar.get('prompt', ''),
+            'created_at': sidecar.get('created_at', ''),
+            'source_group': 'Flow'
+        })
+    return flow_images
+
+
 def scan_and_cache_images():
     start_time = time.time()
     print("--- بدء عملية الفحص الذكي (ComfyUI v3.0 + A1111) ---")
@@ -364,9 +416,10 @@ def scan_and_cache_images():
         for img in images: img['_source_group'] = 'Lab'
         main_ai_images_raw.extend(images)
 
-    if main_ai_images_raw:
-        final_list_processed = process_image_list(main_ai_images_raw)
-        
+    final_list_processed = process_image_list(main_ai_images_raw) if main_ai_images_raw else []
+    final_list_processed.extend(scan_flow_folder())
+
+    if final_list_processed:
         with open(MAIN_CACHE_FILE, 'w', encoding='utf-8') as f:
             json.dump(final_list_processed, f, ensure_ascii=False, indent=4)
         print(f"💾 تم حفظ {len(final_list_processed)} صورة في الكاش الرئيسي.")
@@ -377,5 +430,6 @@ def scan_and_cache_images():
     with open(SUBFOLDER_CACHE_FILE, 'w', encoding='utf-8') as f: json.dump({}, f)
     
     print(f"\n--- ✅ تم الفحص في {time.time() - start_time:.2f} ثانية ---")
+
 if __name__ == '__main__':
     scan_and_cache_images()

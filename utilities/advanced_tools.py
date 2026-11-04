@@ -654,7 +654,6 @@ def _filter_items_by_type(items_list, item_type):
         return items_list
     return [item for item in items_list if item.get('file_extension') in allowed_extensions]
 
-
 def function_process_weights_and_create_tournament(settings, base_utilities_path):
     """
     الدالة الرئيسية التي تنفذ كل منطق معالجة الأوزان وتصحيح البيانات وإنشاء البطولات.
@@ -690,7 +689,6 @@ def function_process_weights_and_create_tournament(settings, base_utilities_path
             except (ValueError, IndexError):
                 continue
 
-            # استخدام الثابت المعرف الآن RELEVANT_RANKS
             present_ranks = [r for r in RELEVANT_RANKS if r in tour_data]
             is_two_item = (len(present_ranks) == 2 and "top1" in present_ranks and "top2" in present_ranks)
 
@@ -703,20 +701,28 @@ def function_process_weights_and_create_tournament(settings, base_utilities_path
                 if not item_name or not file_size:
                     continue
                 
-                # تصحيح الاسم والتقييم هنا
                 if file_size in master_lookup:
                     master_entry = master_lookup[file_size]
-                    if item_name != master_entry['video_name'] or abs(item_info.get("new_rating", 0) - master_entry['rating']) > 0.01:
+                    
+                    raw_new_rating = item_info.get("new_rating")
+                    new_rating = float(raw_new_rating) if raw_new_rating is not None else 0.0
+                    
+                    raw_master_rating = master_entry.get('rating')
+                    master_rating = float(raw_master_rating) if raw_master_rating is not None else 1000.0
+                    
+                    if item_name != master_entry['video_name'] or abs(new_rating - master_rating) > 0.01:
                         corrections_in_archive += 1
                     item_name = master_entry['video_name']
-                    latest_rating = master_entry['rating']
+                    latest_rating = master_rating
                 else:
-                    latest_rating = item_info.get("new_rating", item_info.get("old_rating", 0))
+                    raw_new_rating = item_info.get("new_rating")
+                    if raw_new_rating is None:
+                        raw_new_rating = item_info.get("old_rating", 0.0)
+                    latest_rating = float(raw_new_rating) if raw_new_rating is not None else 0.0
 
                 _, ext = os.path.splitext(item_name)
                 
                 weight = 0
-                # استخدام الثوابت المعرفة الآن
                 if is_two_item and rank_key in TWO_ITEM_WEIGHT_RULES:
                     weight = TWO_ITEM_WEIGHT_RULES[rank_key] * base_weight
                 elif rank_key in STANDARD_WEIGHT_RULES:
@@ -835,7 +841,233 @@ def function_process_weights_and_create_tournament(settings, base_utilities_path
             })
 
         # --- 7. حساب الوزن وتجهيز اسم الملف والرسالة النهائية ---
+        total_tournament_weight = sum(item.get('total_weight', 0) for item in selected_items)
+        
+        # أ) تحديد نوع الميديا (tik للفيديو والكل، pic للصور)
+        media_type_str = "pic" if item_type == 'image' else "tik"
+        
+        # ب) تنسيق الوزن ليكون 4 أرقام (تقريب الوزن إلى رقم صحيح، وإضافة صفر على اليسار إذا كان أقل من 4 خانات)
+        int_weight = int(round(total_tournament_weight))
+        formatted_weight = f"{int_weight:04d}" # مثال: 943 تصبح 0943
+        
+        # ج) بناء اسم الملف الأساسي
+        base_filename = f"topcut_elo_videos_A1000 elo {media_type_str}_{formatted_weight}"
+        output_filename = f"{base_filename}.json"
+        output_filepath = os.path.join(base_utilities_path, output_filename)
+        
+        # د) حماية ضد الكتابة فوق ملف موجود (إذا كان هناك بطولتين بنفس الوزن)
+        counter = 1
+        while os.path.exists(output_filepath):
+            output_filename = f"{base_filename}_v{counter}.json"
+            output_filepath = os.path.join(base_utilities_path, output_filename)
+            counter += 1
+        
+        _save_json_file(tournament, output_filepath)
 
+        final_message = (
+            f"اكتملت المعالجة بنجاح!<br>"
+            f"- تم تحديث <strong>{corrections_in_processed}</strong> عنصر في `processed_videos.json`.<br>"
+            f"- تم تصحيح <strong>{corrections_in_archive}</strong> إدخال أثناء قراءة الأرشيف.<br>"
+            f"- تم إنشاء بطولة جديدة بـ <strong>{len(selected_items)}</strong> مشارك.<br>"
+            f"- الوزن الإجمالي للبطولة: <strong>{total_tournament_weight:.2f}</strong>.<br>"
+            f"- تم حفظ البطولة في الملف: <strong>{output_filename}</strong>."
+        )
+        if 'manual_not_found' in locals() and manual_not_found:
+             final_message += f"<br>- <span class='text-danger'>تحذير: لم يتم العثور على الأحجام التالية: {', '.join(manual_not_found)}.</span>"
+
+        return {'success': True, 'message': final_message}
+
+    except Exception as e:
+        print(f"Error in function_process_weights_and_create_tournament: {e}")
+        import traceback
+        traceback.print_exc()
+        return {'success': False, 'message': f"حدث خطأ غير متوقع: {e}"}
+    """
+    الدالة الرئيسية التي تنفذ كل منطق معالجة الأوزان وتصحيح البيانات وإنشاء البطولات.
+    """
+    try:
+        # --- 1. تحديد المسارات والملفات ---
+        ARCHIVE_FILE = os.path.join(base_utilities_path, 'tournamentarchive.json')
+        PROCESSED_ITEMS_FILE = os.path.join(base_utilities_path, 'processed_videos.json')
+        
+        master_db_names = [f for f in os.listdir(base_utilities_path) if f.startswith('elo_videos') and f.endswith('.json')]
+        if not master_db_names:
+            return {'success': False, 'message': "لم يتم العثور على ملفات قاعدة البيانات الموثوقة (elo_videos_*.json)."}
+        master_db_paths = [os.path.join(base_utilities_path, f) for f in master_db_names]
+
+        # --- 2. بناء قاموس البحث الموثوق وتصحيح البيانات الحالية ---
+        master_lookup = _build_master_lookup(master_db_paths)
+        if not master_lookup:
+            return {'success': False, 'message': 'فشل بناء قاعدة البيانات الموثوقة.'}
+
+        existing_items_by_size, corrections_in_processed = _correct_and_load_processed_items(PROCESSED_ITEMS_FILE, master_lookup)
+        
+        # --- 3. معالجة أرشيف البطولات وتصحيح بياناته ---
+        archive_data = _load_json_file(ARCHIVE_FILE)
+        if not archive_data:
+            return {'success': False, 'message': 'ملف أرشيف البطولات (tournamentarchive.json) فارغ أو غير موجود.'}
+
+        archive_items_by_size = {}
+        corrections_in_archive = 0
+
+        for tour_key, tour_data in archive_data.items():
+            try:
+                base_weight = float(tour_key.split('.', 1)[0])
+            except (ValueError, IndexError):
+                continue
+
+            present_ranks = [r for r in RELEVANT_RANKS if r in tour_data]
+            is_two_item = (len(present_ranks) == 2 and "top1" in present_ranks and "top2" in present_ranks)
+
+            for rank_key in present_ranks:
+                item_info = tour_data[rank_key]
+                item_name_key = "video" if "video" in item_info else "image"
+                item_name = item_info.get(item_name_key)
+                file_size = item_info.get("file_size")
+
+                if not item_name or not file_size:
+                    continue
+                
+                if file_size in master_lookup:
+                    master_entry = master_lookup[file_size]
+                    
+                    raw_new_rating = item_info.get("new_rating")
+                    new_rating = float(raw_new_rating) if raw_new_rating is not None else 0.0
+                    
+                    raw_master_rating = master_entry.get('rating')
+                    master_rating = float(raw_master_rating) if raw_master_rating is not None else 1000.0
+                    
+                    if item_name != master_entry['video_name'] or abs(new_rating - master_rating) > 0.01:
+                        corrections_in_archive += 1
+                    item_name = master_entry['video_name']
+                    latest_rating = master_rating
+                else:
+                    raw_new_rating = item_info.get("new_rating")
+                    if raw_new_rating is None:
+                        raw_new_rating = item_info.get("old_rating", 0.0)
+                    latest_rating = float(raw_new_rating) if raw_new_rating is not None else 0.0
+
+                _, ext = os.path.splitext(item_name)
+                
+                weight = 0
+                if is_two_item and rank_key in TWO_ITEM_WEIGHT_RULES:
+                    weight = TWO_ITEM_WEIGHT_RULES[rank_key] * base_weight
+                elif rank_key in STANDARD_WEIGHT_RULES:
+                    rule = STANDARD_WEIGHT_RULES[rank_key]
+                    weight = (rule["base_percent"] + rule["bonus_percent"]) * base_weight
+
+                if file_size not in archive_items_by_size:
+                    archive_items_by_size[file_size] = {
+                        "video_name": item_name,
+                        "file_extension": ext.lower(),
+                        "total_weight": weight,
+                        "latest_rating": latest_rating,
+                        "file_size": file_size
+                    }
+                else:
+                    archive_items_by_size[file_size]["total_weight"] += weight
+                    archive_items_by_size[file_size]["latest_rating"] = latest_rating 
+
+        # --- 4. دمج البيانات وحفظها ---
+        for fs, data in archive_items_by_size.items():
+             existing_items_by_size[fs] = data 
+
+        processed_list = sorted(existing_items_by_size.values(), key=lambda x: x.get('total_weight', 0), reverse=True)
+        _save_json_file(processed_list, PROCESSED_ITEMS_FILE)
+        
+        # --- 5. فلترة وبناء قائمة المشاركين للبطولة الجديدة ---
+        item_type = settings.get('item_type_filter', 'all')
+        selection_method = settings.get('selection_method', 'random')
+        num_participants = settings.get('num_participants', 16)
+        
+        items_with_weight = [item for item in processed_list if item.get("total_weight", 0) > 0]
+        
+        filtered_items_for_selection = _filter_items_by_type(items_with_weight, item_type)
+        
+        selected_items = []
+
+        if selection_method in ['top', 'bottom', 'middle', 'middle_range', 'random']:
+            if not filtered_items_for_selection:
+                return {'success': False, 'message': f"لا توجد عناصر من نوع '{item_type}' بوزن أكبر من صفر."}
+            
+            if num_participants > len(filtered_items_for_selection):
+                num_participants = len(filtered_items_for_selection)
+
+            if selection_method == 'top':
+                selected_items = filtered_items_for_selection[:num_participants]
+            elif selection_method == 'bottom':
+                selected_items = filtered_items_for_selection[-num_participants:]
+            elif selection_method == 'middle':
+                start = max(0, (len(filtered_items_for_selection) - num_participants) // 2)
+                selected_items = filtered_items_for_selection[start : start + num_participants]
+            elif selection_method == 'middle_range':
+                total = len(filtered_items_for_selection)
+                start = total // 4
+                end = total * 3 // 4
+                middle_pool = filtered_items_for_selection[start:end]
+                if not middle_pool:
+                     return {'success': False, 'message': "لا توجد عناصر كافية لتطبيق فلتر المجال الأوسط."}
+                num_to_sample = min(num_participants, len(middle_pool))
+                selected_items = random.sample(middle_pool, num_to_sample)
+            elif selection_method == 'random':
+                selected_items = random.sample(filtered_items_for_selection, num_participants)
+
+        elif selection_method == 'weight_range_manual':
+            min_w = settings.get('min_weight', 0)
+            max_w = settings.get('max_weight', float('inf'))
+            manual_sizes = settings.get('manual_sizes', [])
+            
+            range_pool = [item for item in filtered_items_for_selection if min_w <= item.get("total_weight", 0) <= max_w]
+            
+            manual_items = []
+            manual_found_count = 0
+            manual_not_found = []
+
+            for size in manual_sizes:
+                if size in existing_items_by_size:
+                    manual_items.append(existing_items_by_size[size])
+                    manual_found_count +=1
+                elif size in master_lookup:
+                    entry = master_lookup[size]
+                    _, ext = os.path.splitext(entry['video_name'])
+                    manual_items.append({
+                        "video_name": entry['video_name'], "file_extension": ext.lower(),
+                        "total_weight": 0, "latest_rating": entry['rating'], "file_size": size
+                    })
+                    manual_found_count +=1
+                else:
+                    manual_not_found.append(str(size))
+            
+            manual_sizes_set = set(manual_sizes)
+            range_pool = [item for item in range_pool if item['file_size'] not in manual_sizes_set]
+            
+            needed_from_pool = max(0, num_participants - len(manual_items))
+            if needed_from_pool > 0 and range_pool:
+                num_to_sample = min(needed_from_pool, len(range_pool))
+                selected_items = manual_items + random.sample(range_pool, num_to_sample)
+            else:
+                selected_items = manual_items
+            
+            if len(selected_items) > num_participants:
+                selected_items = selected_items[:num_participants]
+
+        if not selected_items:
+            return {'success': False, 'message': "لم يتم اختيار أي عناصر لإنشاء البطولة."}
+        
+        # --- 6. بناء وحفظ ملف البطولة ---
+        random.shuffle(selected_items)
+        tournament = []
+        for i in range(0, len(selected_items) -1, 2):
+            item1 = selected_items[i]
+            item2 = selected_items[i+1]
+            tournament.append({
+                "videos": [item1["video_name"], item2["video_name"]],
+                "rating": [item1["latest_rating"], item2["latest_rating"]],
+                "file_size": [item1["file_size"], item2["file_size"]],
+                "mode": 1, "num_videos": 2, "ranking_type": "winner_only", "competition_type": "random"
+            })
+
+        # --- 7. حساب الوزن وتجهيز اسم الملف والرسالة النهائية ---
         total_tournament_weight = sum(item.get('total_weight', 0) for item in selected_items)
         
         input_basename = "unknown_source"

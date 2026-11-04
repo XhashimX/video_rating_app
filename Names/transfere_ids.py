@@ -43,10 +43,12 @@ except json.JSONDecodeError:
 
 # عداد لتتبع عدد السجلات التي تم تحديثها
 updated_count = 0
+# عداد لتتبع الملفات التي تم إيجادها ولكن تم تخطيها لأن مرات ظهورها ليست صفر
+skipped_count = 0
 # قائمة لتخزين أسماء الملفات التي لم يتم العثور على ID لها (اختياري، للتحقق)
 unmatched_files = []
 
-print("جاري تحديث ملف JSON بالمنطق الجديد...")
+print("جاري تحديث ملف JSON بالمنطق الجديد (تحديث فقط إذا times_shown = 0)...")
 
 # START: MODIFIED SECTION
 # المرور على كل عنصر في ملف JSON
@@ -58,12 +60,16 @@ for filename, details in video_data.items():
     for video_id, name in id_to_name_map.items():
         
         # الشرط الذكي: هل الـ ID (كنص) موجود داخل اسم الملف (كنص)؟
-        # مثال: هل "7518842441148009735" موجودة في "somePrefix_7518842441148009735.mp4"؟ -> نعم
         if video_id in filename:
-            # إذا وجدنا تطابقاً
-            details['name'] = name   # نحدث الاسم
-            updated_count += 1       # نزيد العداد
-            match_found = True       # نعيّن المتغير إلى True
+            match_found = True       # نعيّن المتغير إلى True لأننا وجدنا الـ ID
+            
+            # الشرط الجديد: التحقق من مرات الظهور
+            if details.get('times_shown', -1) == 0:
+                details['name'] = name   # نحدث الاسم
+                updated_count += 1       # نزيد عداد التحديث
+            else:
+                skipped_count += 1       # نزيد عداد التخطي لأن times_shown ليس صفر
+
             break # نوقف البحث عن IDs أخرى لهذا الملف وننتقل للملف التالي لأنه تم العثور على المطلوب
 
     # إذا انتهت الحلقة الداخلية ولم يتم العثور على أي تطابق
@@ -73,10 +79,13 @@ for filename, details in video_data.items():
 # END: MODIFIED SECTION
 
 # الخطوة 3: حفظ التغييرات مرة أخرى في ملف JSON
-with open(json_file_path, 'w', encoding='utf-8') as f:
-    json.dump(video_data, f, indent=4, ensure_ascii=False)
+if updated_count > 0:
+    with open(json_file_path, 'w', encoding='utf-8') as f:
+        json.dump(video_data, f, indent=4, ensure_ascii=False)
 
-print(f"\nاكتملت العملية. تم تحديث {updated_count} سجل في ملف JSON.")
+print(f"\nاكتملت العملية.")
+print(f" - تم تحديث {updated_count} سجل في ملف JSON (times_shown = 0).")
+print(f" - تم تخطي {skipped_count} سجل (الـ ID موجود ولكن times_shown > 0).")
 
 # طباعة تقرير عن الملفات التي لم يتم العثور على تطابق لها
 if unmatched_files:
