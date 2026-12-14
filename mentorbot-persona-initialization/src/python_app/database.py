@@ -1,3 +1,4 @@
+# SQLite database management for AudioNotesPlayer.
 import json
 import os
 import sqlite3
