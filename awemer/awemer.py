@@ -1,12 +1,15 @@
 import argparse
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from concurrent.futures import (
+    ProcessPoolExecutor,
+    ThreadPoolExecutor,
+    as_completed,
+)
 from datetime import datetime
 from functools import partial
 import json
 from multiprocessing import freeze_support
 import os
 import re
-import select
 import shutil
 import sys
 import threading
@@ -14,55 +17,52 @@ import time
 import requests
 import utils
 
+if sys.platform == "win32":
+    import msvcrt
+
 logger = utils.logger
 
 
 class PauseManager:
 
     def __init__(self):
-        self.paused = False
-        self.lock = threading.Lock()
-        self._stop = False
+        self._event = threading.Event()
+        self._event.set()
+        self.is_paused = False
+        self.stopped = False
+
+    def wait(self):
+        self._event.wait()
 
     def toggle(self):
-        with self.lock:
-            self.paused = not self.paused
-            if self.paused:
-                print(
-                    "\n⏸️ [تم الإيقاف المؤقت] اضغط حرف 's' مجدداً للاستئناف..."
-                )
-            else:
-                print("\n▶️ [تم الاستئناف] جاري مواصلة العمل...")
-
-    def check(self):
-        while self.paused and not self._stop:
-            time.sleep(0.3)
+        if self.is_paused:
+            self.is_paused = False
+            self._event.set()
+            print("\n▶️  [RESUMED] تم الاستئناف ومواصلة العمل فوراً من مكانك!\n")
+        else:
+            self.is_paused = True
+            self._event.clear()
+            print("\n" + "=" * 60)
+            print(
+                "⏸️  [PAUSED] تم الإيقاف المؤقت! اضغط (مسطرة Space) أو (P) للمتابعة..."
+            )
+            print("=" * 60)
 
     def start_listener(self):
-        def loop():
-            if os.name == "nt":
-                import msvcrt
+        def _listen():
+            while not self.stopped:
+                if sys.platform == "win32" and msvcrt.kbhit():
+                    ch = msvcrt.getch()
+                    if ch in (b" ", b"p", b"P"):
+                        self.toggle()
+                time.sleep(0.05)
 
-                while not self._stop:
-                    if msvcrt.kbhit():
-                        ch = msvcrt.getch()
-                        if ch in (b"s", b"S"):
-                            self.toggle()
-                    time.sleep(0.1)
-            else:
-                while not self._stop:
-                    r, _, _ = select.select([sys.stdin], [], [], 0.2)
-                    if r:
-                        ch = sys.stdin.read(1)
-                        if ch.lower() == "s":
-                            self.toggle()
-
-        t = threading.Thread(target=loop, daemon=True)
+        t = threading.Thread(target=_listen, daemon=True)
         t.start()
-        return t
 
-    def stop(self):
-        self._stop = True
+    def stop_listener(self):
+        self.stopped = True
+        self._event.set()
 
 
 def download_videos(
@@ -484,64 +484,6 @@ def check_tikwm_upgrade(video_id, old_size_bytes):
     return None
 
 
-def direct_colab_download_and_check(
-    video_id, old_size_bytes, temp_storage_dir, cookie=None
-):
-    try:
-        source_video = utils.get_source_encode(video_id)
-        play_url = None
-
-        if source_video and source_video.get("play_url"):
-            play_url = source_video["play_url"]
-        else:
-            post_info_res = utils.get_post_info(
-                video_id, request_type="aweme", cookie=cookie
-            )
-            if not post_info_res or not post_info_res.get("post_info"):
-                post_info_res = utils.get_post_info(
-                    video_id, request_type="web", cookie=cookie
-                )
-
-            if post_info_res and post_info_res.get("post_info"):
-                parsed = utils.parse_json(post_info_res["post_info"])
-                if parsed and parsed.get("video_urls"):
-                    play_url = parsed["video_urls"][0]
-
-        if not play_url:
-            return None
-
-        temp_target = os.path.join(temp_storage_dir, f"{video_id}_temp.mp4")
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-            "Referer": "https://www.tiktok.com/",
-        }
-
-        r = requests.get(play_url, headers=headers, stream=True, timeout=20)
-        if r.status_code != 200:
-            return None
-
-        with open(temp_target, "wb") as f:
-            for chunk in r.iter_content(chunk_size=1024 * 1024):
-                f.write(chunk)
-
-        downloaded_size = os.path.getsize(temp_target)
-
-        if downloaded_size > old_size_bytes:
-            return {
-                "new_size": downloaded_size,
-                "play_url": play_url,
-                "temp_path": temp_target,
-                "pre_downloaded": True,
-            }
-        else:
-            if os.path.exists(temp_target):
-                os.remove(temp_target)
-            return None
-    except Exception as e:
-        logger.error(f"Colab direct check error for {video_id}: {e}")
-        return None
-
-
 def update_elo_database(json_path, filename, old_size, new_size):
     if not os.path.exists(json_path):
         logger.error(f"Database JSON not found at: {json_path}")
@@ -577,31 +519,22 @@ def update_elo_database(json_path, filename, old_size, new_size):
 
 
 def elo_video_updater_mode():
+    print("\n--- ELO Video Database Updater ---")
+
     default_dir = r"C:\Users\Stark\Download\myhome\video_rating_app\NS\TikTok\ELO TIK\A1000 elo tik"
     default_json = r"C:\Users\Stark\Download\myhome\video_rating_app\utilities\elo_videos_A1000 elo tik.json"
 
-    print("\n--- ELO Video Database Updater ---")
-    target_dir = (
-        input(f"Directory containing videos [Press Enter for default]:\n> ")
-        .strip()
-        .strip('"')
-        .strip("'")
-    )
-    if not target_dir:
-        target_dir = default_dir
+    dir_prompt = f"Directory containing videos (Press Enter for default):\n[Default: {default_dir}]\n> "
+    target_dir_input = input(dir_prompt).strip().strip('"').strip("'")
+    target_dir = target_dir_input if target_dir_input else default_dir
 
     if not os.path.isdir(target_dir):
         print(f"Error: Directory does not exist: {target_dir}")
         return
 
-    json_path = (
-        input(f"Path to elo_videos.json [Press Enter for default]:\n> ")
-        .strip()
-        .strip('"')
-        .strip("'")
-    )
-    if not json_path:
-        json_path = default_json
+    json_prompt = f"Path to elo_videos.json (Press Enter for default):\n[Default: {default_json}]\n> "
+    json_path_input = input(json_prompt).strip().strip('"').strip("'")
+    json_path = json_path_input if json_path_input else default_json
 
     if not os.path.exists(json_path):
         print(f"Error: JSON file does not exist: {json_path}")
@@ -614,26 +547,20 @@ def elo_video_updater_mode():
         print(f"Error loading JSON file: {e}")
         return
 
-    colab_choice = (
-        input(
-            "Are you inside Google Colab (Direct Download & Compare)? (y/N): "
-        )
-        .strip()
-        .lower()
-    )
-    is_colab_mode = colab_choice == "y"
-
-    workers_input = input(
-        "Enter parallel threads count for scanning [Default: 5]: "
-    ).strip()
-    max_workers = int(workers_input) if workers_input.isdigit() else 5
-
     ignore_choice = input("Ignore videos > 10MB? (Y/n): ").strip().lower()
     ignore_10mb = False if ignore_choice == "n" else True
 
     search_scope = input(
         "Search scope (e.g., 'top 100', '1100-1200', or name 'maanarkamel'):\n> "
     ).strip()
+
+    threads_input = input("Parallel scan threads (Default: 5): ").strip()
+    try:
+        max_threads = int(threads_input) if threads_input else 5
+        if max_threads < 1:
+            max_threads = 5
+    except ValueError:
+        max_threads = 5
 
     files_to_check = []
     for f in os.listdir(target_dir):
@@ -699,59 +626,45 @@ def elo_video_updater_mode():
         print("No videos matched your criteria.")
         return
 
-    temp_storage_dir = os.path.join(target_dir, "temp_colab_upgrades")
-    if is_colab_mode:
-        os.makedirs(temp_storage_dir, exist_ok=True)
-
     pause_mgr = PauseManager()
     pause_mgr.start_listener()
 
     print(
-        f"\nScanning {len(files_to_check)} videos using {max_workers} threads..."
+        f"\nScanning {len(files_to_check)} videos for upgrades ({max_threads} parallel workers)..."
     )
-    print("💡 Tip: Press 's' at any time to PAUSE / RESUME scanning.")
+    print("💡 زر التحكم: اضغط (مسطرة Space) أو حرف (P) في أي وقت للإيقاف المؤقت والاستئناف.\n")
 
     queue = []
-    print_lock = threading.Lock()
-    processed_count = 0
-    total_items = len(files_to_check)
+    completed_scans = 0
+    total_scans = len(files_to_check)
 
-    def scan_single_video(item_data):
-        nonlocal processed_count
-        pause_mgr.check()
+    def scan_task(item_data):
+        pause_mgr.wait()
+        time.sleep(0.1)
+        upg = check_tikwm_upgrade(item_data["video_id"], item_data["size"])
+        return item_data, upg
 
-        video_id = item_data["video_id"]
-        current_size = item_data["size"]
-
-        if is_colab_mode:
-            upgrade = direct_colab_download_and_check(
-                video_id, current_size, temp_storage_dir
-            )
-        else:
-            upgrade = check_tikwm_upgrade(video_id, current_size)
-
-        with print_lock:
-            processed_count += 1
-            print(
-                f"[{processed_count}/{total_items}] ID: {video_id} | Size: {current_size//1024}KB",
-                end="\r",
-            )
-            if upgrade:
-                item_data.update(upgrade)
-                queue.append(item_data)
-
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = [
-            executor.submit(scan_single_video, item) for item in files_to_check
-        ]
-        for f in as_completed(futures):
-            pause_mgr.check()
+    with ThreadPoolExecutor(max_workers=max_threads) as executor:
+        future_to_video = {
+            executor.submit(scan_task, item): item for item in files_to_check
+        }
+        for future in as_completed(future_to_video):
+            pause_mgr.wait()
+            try:
+                item, upgrade = future.result()
+                completed_scans += 1
+                status_line = f"[{completed_scans}/{total_scans}] ID: {item['video_id']} | Upgrades Found: {len(queue)}"
+                print(status_line.ljust(60), end="\r")
+                if upgrade:
+                    item.update(upgrade)
+                    queue.append(item)
+            except Exception as err:
+                completed_scans += 1
+                logger.warning(f"Error checking video: {err}")
 
     if not queue:
-        print("\n\nNo upgrades found (All files are already best quality).")
-        if is_colab_mode and os.path.exists(temp_storage_dir):
-            shutil.rmtree(temp_storage_dir, ignore_errors=True)
-        pause_mgr.stop()
+        print("\n\nNo upgrades found.")
+        pause_mgr.stop_listener()
         return
 
     print(f"\n\nFound {len(queue)} upgrades available.")
@@ -761,70 +674,55 @@ def elo_video_updater_mode():
         rf.write("ELO VIDEO UPGRADE REPORT\n" + "=" * 30 + "\n")
         for q in queue:
             rf.write(
-                f"File: {q['filename']}\nNew Size: {q['new_size']}\nURL: {q.get('play_url', 'Colab Temp')}\n\n"
+                f"File: {q['filename']}\nNew Size: {q['new_size']}\nURL: {q['play_url']}\n\n"
             )
 
     print(f"Report saved to: {report_file}")
 
-    ans = input("Apply upgrades and replace files? (y/N): ").strip().lower()
+    ans = input("Download upgrades and replace files? (y/N): ").strip().lower()
     if ans != "y":
-        if is_colab_mode and os.path.exists(temp_storage_dir):
-            shutil.rmtree(temp_storage_dir, ignore_errors=True)
-        pause_mgr.stop()
+        pause_mgr.stop_listener()
         return
 
     old_folder = os.path.join(target_dir, "old")
     os.makedirs(old_folder, exist_ok=True)
 
-    print("\nStarting upgrade process. Press 's' to pause/resume anytime.")
+    print("\nStarting downloads. (اضغط مسطرة Space أو P للإيقاف المؤقت والاستئناف في أي لحظة)\n")
 
-    for item in queue:
-        pause_mgr.check()
-        print(f"Upgrading: {item['filename']}...")
+    downloaded_count = 0
+    for idx, item in enumerate(queue, 1):
+        pause_mgr.wait()
+        print(f"[{idx}/{len(queue)}] Upgrading: {item['filename']}...")
+        temp_path = item["filepath"] + ".tmp"
 
-        if item.get("pre_downloaded") and os.path.exists(
-            item.get("temp_path", "")
-        ):
+        try:
+            headers = {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+            }
+            r = requests.get(
+                item["play_url"], headers=headers, stream=True, timeout=25
+            )
+            with open(temp_path, "wb") as f:
+                for chunk in r.iter_content(chunk_size=1024 * 1024):
+                    pause_mgr.wait()
+                    f.write(chunk)
+
             shutil.move(
                 item["filepath"], os.path.join(old_folder, item["filename"])
             )
-            shutil.move(item["temp_path"], item["filepath"])
+            shutil.move(temp_path, item["filepath"])
+
             update_elo_database(
                 json_path, item["filename"], item["size"], item["new_size"]
             )
-        else:
-            temp_path = item["filepath"] + ".tmp"
-            try:
-                headers = {
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
-                }
-                r = requests.get(
-                    item["play_url"], headers=headers, stream=True, timeout=25
-                )
-                with open(temp_path, "wb") as f:
-                    for chunk in r.iter_content(chunk_size=1024 * 1024):
-                        pause_mgr.check()
-                        f.write(chunk)
+            downloaded_count += 1
+        except Exception as e:
+            print(f"Error upgrading {item['filename']}: {e}")
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
 
-                shutil.move(
-                    item["filepath"],
-                    os.path.join(old_folder, item["filename"]),
-                )
-                shutil.move(temp_path, item["filepath"])
-
-                update_elo_database(
-                    json_path, item["filename"], item["size"], item["new_size"]
-                )
-            except Exception as e:
-                print(f"Error upgrading {item['filename']}: {e}")
-                if os.path.exists(temp_path):
-                    os.remove(temp_path)
-
-    if is_colab_mode and os.path.exists(temp_storage_dir):
-        shutil.rmtree(temp_storage_dir, ignore_errors=True)
-
-    pause_mgr.stop()
-    print("\nProcess finished.")
+    pause_mgr.stop_listener()
+    print(f"\nProcess finished. Total upgraded: {downloaded_count}/{len(queue)}.")
 
 
 def main():
